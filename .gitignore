@@ -1,0 +1,30 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Datasets
+data/raw/
+data/processed/
+data/*.csv
+data/*.parquet
+data/*.db
+data/*.sqlite*
+
+# Jupyter and tools
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# Streamlit and secrets
+.streamlit/secrets.toml
+
+# System
+.DS_Store
+Thumbs.db
