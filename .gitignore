@@ -17,6 +17,9 @@ data/*.parquet
 data/*.db
 data/*.sqlite*
 
+# Trained models (large binary files, regenerated from data)
+artifacts/
+
 # Jupyter and tools
 .ipynb_checkpoints/
 .pytest_cache/
