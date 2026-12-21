@@ -2,37 +2,77 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import requests
 
 from mal_anime_recommender.item_item import ItemItemRecommender
+from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
 
 ARTIFACTS = Path('artifacts')/'item_item'
 DATA_RAW = Path('data')/'raw'
 
 @st.cache_resource
 def load_model() -> ItemItemRecommender:
-        return ItemItemRecommender.load(ARTIFACTS, alpha=0.25)
+    return ItemItemRecommender.load(ARTIFACTS, alpha=0.25)
 @st.cache_data
 def load_anime_names() -> pd.Series:
     anime = pd.read_csv(DATA_RAW/'anime.csv', usecols=['MAL_ID', 'Name'])
     return anime.set_index('MAL_ID')['Name']
+@st.cache_data(ttl=3600)
+def fetch_animelist(username: str) -> list[dict]:
+    client_id = st.secrets['MAL_CLIENT_ID']
+    return get_user_animelist(username, client_id)
 
 
 modelo = load_model()
 nombres = load_anime_names()
 
 st.title('Anime Recommender')
-st.subheader('Por título')
 
-opciones = sorted(modelo.item_ids, key=lambda a: nombres[a])
-anime_id = st.selectbox(
-    'Elige un anime que te haya gustado',
-    options=opciones,
-    format_func=lambda a: nombres[a],
-    index=None,
-    placeholder='Escribe para buscar...'
-)
+tab_titulo, tab_usuario = st.tabs(['Por título', 'Por usuario'])
 
-if anime_id is not None:
-    recs = modelo.recommend({anime_id}, k=10)
-    for i, rec_id in enumerate(recs, start=1):
-        st.write(f'{i}. {nombres[rec_id]}')
+with tab_titulo:
+    opciones = sorted(modelo.item_ids, key=lambda a: nombres[a])
+    anime_id = st.selectbox(
+        'Elige un anime que te haya gustado',
+        options=opciones,
+        format_func=lambda a: nombres[a],
+        index=None,
+        placeholder='Escribe para buscar...'
+    )
+
+    if anime_id is not None:
+        recs = modelo.recommend({anime_id}, k=10)
+        for i, rec_id in enumerate(recs, start=1):
+            st.write(f'{i}. {nombres[rec_id]}')
+
+
+with tab_usuario:
+    username = st.text_input('Tu usuario de MyAnimeList')
+
+    if st.button('Recomendar') and username:
+        try:
+            entries = fetch_animelist(username)
+        except requests.HTTPError as e:
+            if e.response.status_code == 404:
+                st.error(f'No existe ningún usuario "{username}" en MyAnimeList.')
+            elif e.response.status_code == 403:
+                st.error('La lista de este usuario es privada. Hazla pública en MAL para usar el recomendador.')
+            else:
+                st.error('No se pudo consultar MyAnimeList. Inténtalo de nuevo en un rato.')
+            st.stop()
+
+        liked, en_lista = split_animelist(entries)
+        st.caption(f'{len(en_lista)} animes en tu lista, {len(liked)} te gustaron (nota ≥ 8)')
+
+        conocidos = liked & set(modelo.item_ids)
+        if not conocidos:
+            st.warning('No conocemos ninguno de los animes que te gustaron (nota ≥ 8), así que aún no podemos recomendarte nada.')
+            st.stop()
+
+
+        k = 10
+        candidatos = modelo.recommend(conocidos, k=k + len(en_lista))
+        recs = [a for a in candidatos if a not in en_lista][:k]
+
+        for i, rec_id in enumerate(recs, start=1):
+            st.write(f'{i}. {nombres[rec_id]}')
