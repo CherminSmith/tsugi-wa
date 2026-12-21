@@ -53,3 +53,19 @@ def split_animelist(entries: list[dict], threshold: int = LIKED_THRESHOLD) -> tu
             liked.add(anime_id)
 
     return liked, en_lista
+
+
+def get_related_anime(anime_id: int, client_id: str) -> list[tuple[int,str]]:
+    """Return (related anime_id, relation_type) pairs for one anime.
+
+    Raises requests.HTTPError if the anime doesn't exist (404).
+    """
+    url = f'{BASE_URL}/anime/{anime_id}'
+    headers = {"X-MAL-CLIENT-ID": client_id}
+    params = {'fields': 'related_anime'}
+
+    response = requests.get(url, headers=headers, params=params, timeout=10)
+    response.raise_for_status()
+    datos = response.json()
+
+    return [(rel['node']['id'], rel['relation_type']) for rel in datos.get('related_anime',[])]
