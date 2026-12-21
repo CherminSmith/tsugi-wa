@@ -7,7 +7,7 @@ import requests
 from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
 
-ARTIFACTS = Path('artifacts')/'item_item'
+ARTIFACTS = Path('artifacts')/'item_item_full'
 DATA_RAW = Path('data')/'raw'
 
 @st.cache_resource
