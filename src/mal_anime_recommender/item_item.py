@@ -15,10 +15,12 @@ class ItemItemRecommender:
     between their columns in the user x anime matrix).
     """
 
-    def __init__(self) -> None:
-        self.S: np.ndarray | None = None          # similarity matrix (n_items x n_items)
-        self.item_ids: np.ndarray | None = None   # position -> MAL anime_id
-        self.item_pos: pd.Index | None = None     # MAL anime_id -> position
+    def __init__(self, alpha: float = 0.0) -> None:
+        self.alpha = alpha                         # popularity penalty (0 = none)
+        self.S: np.ndarray | None = None
+        self.item_ids: np.ndarray | None = None
+        self.item_pos: pd.Index | None = None
+        self.popularity: np.ndarray | None = None  # fans per anime
 
     def fit(self, train: pd.DataFrame) -> "ItemItemRecommender":
         """Build the similarity matrix from a DataFrame of positives (user_id, anime_id)."""
@@ -36,6 +38,7 @@ class ItemItemRecommender:
         self.S = S
         self.item_ids = np.asarray(item_ids)
         self.item_pos = pd.Index(item_ids)
+        self.popularity = np.asarray(X.sum(axis=0)).ravel()  # fans per anime (column sums)
         return self
 
     def recommend(self, vistos_usuario: set, k: int = 10) -> list:
@@ -43,7 +46,8 @@ class ItemItemRecommender:
         idx = self.item_pos.get_indexer(list(vistos_usuario))
         idx = idx[idx >= 0]  # ignore anime the model doesn't know (-1)
 
-        scores = self.S[idx].sum(axis=0)
+        # Divide by popularity^alpha so very popular anime lose weight (alpha=0: no change)
+        scores = self.S[idx].sum(axis=0) / self.popularity ** self.alpha
         scores[idx] = -np.inf
         top = np.argsort(scores)[::-1][:k]
         return self.item_ids[top].tolist()
@@ -53,12 +57,14 @@ class ItemItemRecommender:
         folder.mkdir(parents=True, exist_ok=True)
         np.save(folder / "similarity.npy", self.S)
         np.save(folder / "item_ids.npy", self.item_ids)
+        np.save(folder / "popularity.npy", self.popularity)
 
     @classmethod
-    def load(cls, folder: Path) -> "ItemItemRecommender":
-        """Load a model previously saved with save()."""
-        model = cls()
+    def load(cls, folder: Path, alpha: float = 0.0) -> "ItemItemRecommender":
+        """Load a model previously saved with save(). alpha is chosen at load time."""
+        model = cls(alpha=alpha)
         model.S = np.load(folder / "similarity.npy")
         model.item_ids = np.load(folder / "item_ids.npy")
         model.item_pos = pd.Index(model.item_ids)
+        model.popularity = np.load(folder / "popularity.npy")
         return model
