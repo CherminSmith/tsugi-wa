@@ -7,6 +7,8 @@ import requests
 BASE_URL = "https://api.myanimelist.net/v2"
 PAGE_SIZE = 1000
 SECONDS_BETWEEN_PAGES = 1
+LIKED_THRESHOLD = 8
+POSITIVE_STATUSES = {'watching','completed','on_hold'}
 
 
 def get_user_animelist(username: str, client_id: str) -> list[dict]:
@@ -35,3 +37,19 @@ def get_user_animelist(username: str, client_id: str) -> list[dict]:
 
     return all_anime
 
+
+def split_animelist(entries: list[dict], threshold: int = LIKED_THRESHOLD) -> tuple[set, set]:
+    """Return (liked anime_ids, all anime_ids in the list) from get_user_animelist()
+    output."""
+    liked, en_lista = set(), set()
+
+    for entry in entries:
+        anime_id = entry['node']['id']
+        status = entry['list_status']['status']
+        score = entry['list_status']['score']
+
+        en_lista.add(anime_id)
+        if score >= threshold and status in POSITIVE_STATUSES:
+            liked.add(anime_id)
+
+    return liked, en_lista
