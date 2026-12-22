@@ -4,6 +4,7 @@ import pandas as pd
 import streamlit as st
 import requests
 
+from mal_anime_recommender.franchises import split_by_franchise
 from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
 
@@ -17,6 +18,10 @@ def load_model() -> ItemItemRecommender:
 def load_anime_names() -> pd.Series:
     anime = pd.read_csv(DATA_RAW/'anime.csv', usecols=['MAL_ID', 'Name'])
     return anime.set_index('MAL_ID')['Name']
+@st.cache_data
+def load_franchises() -> dict[int, int]:
+    tabla = pd.read_parquet(Path('artifacts')/'franchises.parquet')
+    return dict(zip(tabla['anime_id'], tabla['franchise_id']))
 @st.cache_data(ttl=3600)
 def fetch_animelist(username: str) -> list[dict]:
     client_id = st.secrets['MAL_CLIENT_ID']
@@ -25,6 +30,7 @@ def fetch_animelist(username: str) -> list[dict]:
 
 modelo = load_model()
 nombres = load_anime_names()
+franquicias = load_franchises()
 
 st.title('Anime Recommender')
 
@@ -70,9 +76,13 @@ with tab_usuario:
             st.stop()
 
 
-        k = 10
-        candidatos = modelo.recommend(conocidos, k=k + len(en_lista))
-        recs = [a for a in candidatos if a not in en_lista][:k]
+        ranking = modelo.recommend(conocidos, k=len(modelo.item_ids))
+        continuar, descubrir = split_by_franchise(ranking, liked, en_lista, franquicias)
 
-        for i, rec_id in enumerate(recs, start=1):
+        st.subheader('Descubre')
+        for i, rec_id in enumerate(descubrir, start=1):
+            st.write(f'{i}. {nombres[rec_id]}')
+
+        st.subheader('Continúa tus sagas')
+        for i, rec_id in enumerate(continuar, start=1):
             st.write(f'{i}. {nombres[rec_id]}')
