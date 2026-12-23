@@ -10,10 +10,12 @@ from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
 DATA_RAW = Path('data')/'raw'
+ALPHA_USUARIO = 0.15  # tuned in notebook 10
+ALPHA_TITULO = 0.25   # one single anime: penalize popularity more
 
 @st.cache_resource
 def load_model() -> ItemItemRecommender:
-    return ItemItemRecommender.load(ARTIFACTS, alpha=0.15)
+    return ItemItemRecommender.load(ARTIFACTS, alpha=ALPHA_USUARIO)
 @st.cache_data
 def load_anime_names() -> pd.Series:
     anime = pd.read_csv(DATA_RAW/'anime.csv', usecols=['MAL_ID', 'Name'])
@@ -55,7 +57,7 @@ with tab_titulo:
     )
 
     if anime_id is not None:
-        recs = modelo.recommend({anime_id}, k=10)
+        recs = modelo.recommend({anime_id}, k=10, alpha=ALPHA_TITULO)
         for i, rec_id in enumerate(recs, start=1):
             st.write(f'{i}. {nombres[rec_id]}')
 

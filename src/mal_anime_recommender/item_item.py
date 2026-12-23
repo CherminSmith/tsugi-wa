@@ -41,13 +41,18 @@ class ItemItemRecommender:
         self.popularity = np.asarray(X.sum(axis=0)).ravel()  # fans per anime (column sums)
         return self
 
-    def recommend(self, vistos_usuario: set, k: int = 10) -> list:
-        """Return the k anime_ids most similar to the ones the user liked."""
+    def recommend(self, vistos_usuario: set, k: int = 10, alpha: float | None = None) -> list:
+        """Return the k anime_ids most similar to the ones the user liked.
+
+        alpha: popularity penalty for this call (default: the model's alpha)
+        """
+        if alpha is None:
+            alpha = self.alpha
         idx = self.item_pos.get_indexer(list(vistos_usuario))
         idx = idx[idx >= 0]  # ignore anime the model doesn't know (-1)
 
         # Divide by popularity^alpha so very popular anime lose weight (alpha=0: no change)
-        scores = self.S[idx].sum(axis=0) / self.popularity ** self.alpha
+        scores = self.S[idx].sum(axis=0) / self.popularity ** alpha
         scores[idx] = -np.inf
         top = np.argsort(scores)[::-1][:k]
         return self.item_ids[top].tolist()
