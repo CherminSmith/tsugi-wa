@@ -29,3 +29,20 @@ def split_by_franchise(
             usadas.add(saga)
 
     return continuar[:k], descubrir[:k]
+
+
+def saga_entry(
+    anime_id: int,
+    franquicia: dict[int, int],
+    orden_tv: dict[int, list[int]],
+    en_lista: set[int],
+) -> int:
+    """Return the anime to start or continue a saga.
+
+    First TV anime not in the user's list, or anime_id if there is none.
+    """
+    saga = franquicia[anime_id]
+    for candidato in orden_tv.get(saga, []):
+        if candidato not in en_lista:
+            return candidato
+    return anime_id

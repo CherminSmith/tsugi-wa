@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 import requests
 
-from mal_anime_recommender.franchises import split_by_franchise
+from mal_anime_recommender.franchises import saga_entry, split_by_franchise
 from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
 
@@ -22,6 +22,13 @@ def load_anime_names() -> pd.Series:
 def load_franchises() -> dict[int, int]:
     tabla = pd.read_parquet(Path('artifacts')/'franchises.parquet')
     return dict(zip(tabla['anime_id'], tabla['franchise_id']))
+@st.cache_data
+def load_tv_order() -> dict[int, list[int]]:
+    """TV anime of each saga, sorted by air date."""
+    tabla = pd.read_parquet(Path('artifacts')/'franchises.parquet')
+    tv = tabla[(tabla['type'] == 'TV') &
+               tabla['start_date'].notna()].sort_values('start_date')
+    return tv.groupby('franchise_id')['anime_id'].agg(list).to_dict()
 @st.cache_data(ttl=3600)
 def fetch_animelist(username: str) -> list[dict]:
     client_id = st.secrets['MAL_CLIENT_ID']
@@ -31,6 +38,7 @@ def fetch_animelist(username: str) -> list[dict]:
 modelo = load_model()
 nombres = load_anime_names()
 franquicias = load_franchises()
+orden_tv = load_tv_order()
 
 st.title('Anime Recommender')
 
@@ -78,6 +86,8 @@ with tab_usuario:
 
         ranking = modelo.recommend(conocidos, k=len(modelo.item_ids))
         continuar, descubrir = split_by_franchise(ranking, liked, en_lista, franquicias)
+        continuar = [saga_entry(a, franquicias, orden_tv, en_lista) for a in continuar]
+        descubrir = [saga_entry(a, franquicias, orden_tv, en_lista) for a in descubrir]
 
         st.subheader('Descubre')
         for i, rec_id in enumerate(descubrir, start=1):
