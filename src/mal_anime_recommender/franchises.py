@@ -17,7 +17,7 @@ def split_by_franchise(
     usadas = set() # sagas que ya tienen un anime recomendado
 
     for anime_id in ranking:
-        saga = franquicia[anime_id]
+        saga = franquicia.get(anime_id, -anime_id)  # sin saga conocida: es su propia saga
         if anime_id in en_lista or saga in usadas:
             continue
 
@@ -41,7 +41,7 @@ def saga_entry(
 
     First TV anime not in the user's list, or anime_id if there is none.
     """
-    saga = franquicia[anime_id]
+    saga = franquicia.get(anime_id, -anime_id)  # sin saga conocida: es su propia saga
     for candidato in orden_tv.get(saga, []):
         if candidato not in en_lista:
             return candidato
