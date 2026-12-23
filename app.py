@@ -57,7 +57,11 @@ with tab_titulo:
     )
 
     if anime_id is not None:
-        recs = modelo.recommend({anime_id}, k=10, alpha=ALPHA_TITULO)
+        elegido = {anime_id}
+        ranking = modelo.recommend(elegido, k=len(modelo.item_ids), alpha=ALPHA_TITULO)
+        _, recs = split_by_franchise(ranking, elegido, elegido, franquicias)
+        recs = [saga_entry(a, franquicias, orden_tv, elegido) for a in recs]
+
         for i, rec_id in enumerate(recs, start=1):
             st.write(f'{i}. {nombres[rec_id]}')
 
