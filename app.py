@@ -13,7 +13,7 @@ DATA_RAW = Path('data')/'raw'
 
 @st.cache_resource
 def load_model() -> ItemItemRecommender:
-    return ItemItemRecommender.load(ARTIFACTS, alpha=0.25)
+    return ItemItemRecommender.load(ARTIFACTS, alpha=0.15)
 @st.cache_data
 def load_anime_names() -> pd.Series:
     anime = pd.read_csv(DATA_RAW/'anime.csv', usecols=['MAL_ID', 'Name'])
