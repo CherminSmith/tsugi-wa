@@ -1,0 +1,47 @@
+"""Content-based recommender: genres + synopsis (TF-IDF)."""
+
+import numpy as np
+import pandas as pd
+import scipy.sparse as sp
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.preprocessing import normalize
+
+
+class ContentRecommender:
+    """Recommends anime with genres and synopsis similar to the ones a user liked."""
+
+    def __init__(self, peso_generos: float=0.5) -> None:
+        self.peso_generos = peso_generos
+        self.F: sp.csr_matrix | None = None # one row per anime, one column per feature
+        self.item_ids: np.ndarray | None = None
+        self.item_pos: pd.Index | None = None
+
+
+    def fit(self, anime: pd.DataFrame) -> 'ContentRecommender':
+        """Build the feature matrix from a DataFrame with MAL_ID, Genres and sypnopsis."""
+        generos = anime['Genres'].str.get_dummies(sep=', ').drop(columns='Unknown')
+        G = normalize(sp.csr_matrix(generos.to_numpy(dtype=np.float32)), axis=1)
+
+        texto = anime['sypnopsis'].fillna('')
+        texto = texto.where(~texto.str.startswith('No synopsis'), '')
+        T = TfidfVectorizer(stop_words='english', min_df=5,
+                            dtype=np.float32).fit_transform(texto)
+
+        peso_g = np.sqrt(self.peso_generos)
+        peso_t = np.sqrt(1 - self.peso_generos)
+        self.F = sp.hstack([peso_g * G, peso_t * T]).tocsr()
+
+        self.item_ids = anime['MAL_ID'].to_numpy()
+        self.item_pos = pd.Index(self.item_ids)
+        return self
+
+    def recommend(self, vistos_usuario: set, k: int = 10) -> list:
+        """Return the k anime_ids closest to the user's profile."""
+        idx = self.item_pos.get_indexer(list(vistos_usuario))
+        idx = idx[idx >= 0] # ignore unknown anime (-1)
+
+        perfil = np.asarray(self.F[idx].sum(axis=0)).ravel()
+        scores = self.F @ perfil
+        scores[idx] = -np.inf
+        top = np.argsort(scores)[::-1][:k]
+        return self.item_ids[top].tolist()
