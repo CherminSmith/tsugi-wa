@@ -117,11 +117,14 @@ with tab_usuario:
 
         # Anime since 2021: the item-item doesn't know them, so they get their own slots
         ranking_nuevos = rank_new_anime(modelo_contenido, nuevos, liked, en_lista)
-        _, descubrir_nuevos = split_by_franchise(ranking_nuevos, liked, en_lista, franquicias,
-                                                 k=len(ranking_nuevos))
+        continuar_nuevos, descubrir_nuevos = split_by_franchise(
+            ranking_nuevos, liked, en_lista, franquicias, k=len(ranking_nuevos))
+        continuar_nuevos = [saga_entry(a, franquicias, orden, en_lista) for a in continuar_nuevos]
         descubrir_nuevos = [saga_entry(a, franquicias, orden, en_lista) for a in descubrir_nuevos]
-        # Older sagas (e.g. a new season of a 2016 series) are left to the item-item
+        # If the next anime to watch is older than 2021, leave it to the item-item
+        continuar_nuevos = [a for a in continuar_nuevos if a in recientes]
         descubrir_nuevos = [a for a in descubrir_nuevos if a in recientes]
+        continuar = merge_rankings(continuar, continuar_nuevos, franquicias)
         descubrir = merge_rankings(descubrir, descubrir_nuevos, franquicias)
 
         st.subheader('Descubre')
