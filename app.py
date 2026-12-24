@@ -4,11 +4,15 @@ import pandas as pd
 import streamlit as st
 import requests
 
-from mal_anime_recommender.franchises import saga_entry, split_by_franchise
+from mal_anime_recommender.content_based import ContentRecommender
+from mal_anime_recommender.franchises import merge_rankings, saga_entry, split_by_franchise
 from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
+from mal_anime_recommender.new_anime import rank_new_anime
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
+CONTENT_BASED = Path('artifacts')/'content_based'
+NEW_ANIME = Path('artifacts')/'new_anime.parquet'
 SAGAS = Path('artifacts')/'sagas.parquet'
 ALPHA_USUARIO = 0.15  # tuned in notebook 10
 ALPHA_TITULO = 0.25   # one single anime: penalize popularity more
@@ -16,6 +20,13 @@ ALPHA_TITULO = 0.25   # one single anime: penalize popularity more
 @st.cache_resource
 def load_model() -> ItemItemRecommender:
     return ItemItemRecommender.load(ARTIFACTS, alpha=ALPHA_USUARIO)
+@st.cache_resource
+def load_content_model() -> ContentRecommender:
+    return ContentRecommender.load(CONTENT_BASED)
+@st.cache_data
+def load_new_anime() -> pd.DataFrame:
+    """Anime since 2021 that we can recommend."""
+    return pd.read_parquet(NEW_ANIME)
 @st.cache_data
 def load_anime_names() -> pd.Series:
     tabla = pd.read_parquet(SAGAS).dropna(subset=['name'])
@@ -38,6 +49,8 @@ def fetch_animelist(username: str) -> list[dict]:
 
 
 modelo = load_model()
+modelo_contenido = load_content_model()
+nuevos = load_new_anime()
 nombres = load_anime_names()
 franquicias = load_franchises()
 orden = load_saga_order()
@@ -94,6 +107,12 @@ with tab_usuario:
         continuar, descubrir = split_by_franchise(ranking, liked, en_lista, franquicias)
         continuar = [saga_entry(a, franquicias, orden, en_lista) for a in continuar]
         descubrir = [saga_entry(a, franquicias, orden, en_lista) for a in descubrir]
+
+        # Anime since 2021: the item-item doesn't know them, so they get their own slots
+        ranking_nuevos = rank_new_anime(modelo_contenido, nuevos, liked, en_lista)
+        _, descubrir_nuevos = split_by_franchise(ranking_nuevos, liked, en_lista, franquicias)
+        descubrir_nuevos = [saga_entry(a, franquicias, orden, en_lista) for a in descubrir_nuevos]
+        descubrir = merge_rankings(descubrir, descubrir_nuevos, franquicias)
 
         st.subheader('Descubre')
         for i, rec_id in enumerate(descubrir, start=1):
