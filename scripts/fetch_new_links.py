@@ -12,6 +12,11 @@ from mal_anime_recommender.mal_api import get_anime_links
 
 NEW_ANIME = Path('data')/'raw'/'new_anime.parquet'
 OUTPUT = Path('data')/'raw'/'new_anime_links.jsonl'
+OLD_LINKS = Path('data')/'raw'/'related_anime.jsonl'
+TIPOS_FRANQUICIA = {
+    'sequel', 'prequel', 'side_story', 'parent_story', 'summary',
+    'full_story', 'alternative_version', 'alternative_setting', 'spin_off'
+}
 SECONDS_BETWEEN_REQUESTS = 1
 SECONDS_AFTER_ERROR = 30
 
@@ -40,9 +45,30 @@ def load_done_ids() -> set[int]:
         return {json.loads(line)['anime_id'] for line in f}
 
 
+def load_frontier_ids() -> set[int]:
+    """Anime of the same sagas whose links we have not downloaded yet.
+
+    Without them a saga can be split in two (season 1 -> OVA -> season 2).
+    Every run can discover new ones: run the script until nothing is pending.
+    """
+    if not OUTPUT.exists():
+        return set()
+
+    vecinos = set()
+    with open(OUTPUT) as f:
+        for line in f:
+            for related_id, relation_type in json.loads(line)['related']:
+                if relation_type in TIPOS_FRANQUICIA:
+                    vecinos.add(related_id)
+
+    with open(OLD_LINKS) as f:
+        antiguos = {json.loads(line)['anime_id'] for line in f}
+    return vecinos - antiguos
+
+
 def main() -> None:
     client_id = load_client_id()
-    anime_ids = load_candidate_ids()
+    anime_ids = sorted(set(load_candidate_ids()) | load_frontier_ids())
     done = load_done_ids()
     pending = [a for a in anime_ids if a not in done]
     print(f'{len(done):,} ya descargados, {len(pending):,} pendientes', flush=True)
