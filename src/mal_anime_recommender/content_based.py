@@ -35,13 +35,17 @@ class ContentRecommender:
         self.item_pos = pd.Index(self.item_ids)
         return self
 
-    def recommend(self, vistos_usuario: set, k: int = 10) -> list:
-        """Return the k anime_ids closest to the user's profile."""
+    def scores(self, vistos_usuario: set) -> pd.Series:
+        """Return the similarity of every anime (anime_id -> score) to the user's profile."""
         idx = self.item_pos.get_indexer(list(vistos_usuario))
         idx = idx[idx >= 0] # ignore unknown anime (-1)
 
         perfil = np.asarray(self.F[idx].sum(axis=0)).ravel()
-        scores = self.F @ perfil
-        scores[idx] = -np.inf
-        top = np.argsort(scores)[::-1][:k]
+        return pd.Series(self.F @ perfil, index=self.item_ids)
+
+    def recommend(self, vistos_usuario: set, k: int = 10) -> list:
+        """Return the k anime_ids closest to the user's profile."""
+        puntos = self.scores(vistos_usuario)
+        puntos[puntos.index.isin(list(vistos_usuario))] = -np.inf
+        top = np.argsort(puntos.to_numpy())[::-1][:k]
         return self.item_ids[top].tolist()
