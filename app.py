@@ -9,7 +9,7 @@ from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
-DATA_RAW = Path('data')/'raw'
+SAGAS = Path('artifacts')/'sagas.parquet'
 ALPHA_USUARIO = 0.15  # tuned in notebook 10
 ALPHA_TITULO = 0.25   # one single anime: penalize popularity more
 
@@ -18,19 +18,19 @@ def load_model() -> ItemItemRecommender:
     return ItemItemRecommender.load(ARTIFACTS, alpha=ALPHA_USUARIO)
 @st.cache_data
 def load_anime_names() -> pd.Series:
-    anime = pd.read_csv(DATA_RAW/'anime.csv', usecols=['MAL_ID', 'Name'])
-    return anime.set_index('MAL_ID')['Name']
+    tabla = pd.read_parquet(SAGAS).dropna(subset=['name'])
+    return tabla.set_index('anime_id')['name']
 @st.cache_data
 def load_franchises() -> dict[int, int]:
-    tabla = pd.read_parquet(Path('artifacts')/'franchises.parquet')
+    tabla = pd.read_parquet(SAGAS)
     return dict(zip(tabla['anime_id'], tabla['franchise_id']))
 @st.cache_data
-def load_tv_order() -> dict[int, list[int]]:
-    """TV anime of each saga, sorted by air date."""
-    tabla = pd.read_parquet(Path('artifacts')/'franchises.parquet')
-    tv = tabla[(tabla['type'] == 'TV') &
-               tabla['start_date'].notna()].sort_values('start_date')
-    return tv.groupby('franchise_id')['anime_id'].agg(list).to_dict()
+def load_saga_order() -> dict[int, list[int]]:
+    """Series of each saga by air date: TV if there is any, otherwise ONA."""
+    tabla = pd.read_parquet(SAGAS).dropna(subset=['start_date']).sort_values('start_date')
+    tv = tabla[tabla['type'] == 'tv'].groupby('franchise_id')['anime_id'].agg(list).to_dict()
+    ona = tabla[tabla['type'] == 'ona'].groupby('franchise_id')['anime_id'].agg(list).to_dict()
+    return {**ona, **tv}  # the last one wins: TV
 @st.cache_data(ttl=3600)
 def fetch_animelist(username: str) -> list[dict]:
     client_id = st.secrets['MAL_CLIENT_ID']
@@ -40,7 +40,7 @@ def fetch_animelist(username: str) -> list[dict]:
 modelo = load_model()
 nombres = load_anime_names()
 franquicias = load_franchises()
-orden_tv = load_tv_order()
+orden = load_saga_order()
 
 st.title('Anime Recommender')
 
@@ -60,7 +60,7 @@ with tab_titulo:
         elegido = {anime_id}
         ranking = modelo.recommend(elegido, k=len(modelo.item_ids), alpha=ALPHA_TITULO)
         _, recs = split_by_franchise(ranking, elegido, elegido, franquicias)
-        recs = [saga_entry(a, franquicias, orden_tv, elegido) for a in recs]
+        recs = [saga_entry(a, franquicias, orden, elegido) for a in recs]
 
         for i, rec_id in enumerate(recs, start=1):
             st.write(f'{i}. {nombres[rec_id]}')
@@ -92,8 +92,8 @@ with tab_usuario:
 
         ranking = modelo.recommend(conocidos, k=len(modelo.item_ids))
         continuar, descubrir = split_by_franchise(ranking, liked, en_lista, franquicias)
-        continuar = [saga_entry(a, franquicias, orden_tv, en_lista) for a in continuar]
-        descubrir = [saga_entry(a, franquicias, orden_tv, en_lista) for a in descubrir]
+        continuar = [saga_entry(a, franquicias, orden, en_lista) for a in continuar]
+        descubrir = [saga_entry(a, franquicias, orden, en_lista) for a in descubrir]
 
         st.subheader('Descubre')
         for i, rec_id in enumerate(descubrir, start=1):
