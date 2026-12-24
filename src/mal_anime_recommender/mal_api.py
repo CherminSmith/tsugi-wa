@@ -9,6 +9,28 @@ PAGE_SIZE = 1000
 SECONDS_BETWEEN_PAGES = 1
 LIKED_THRESHOLD = 8
 POSITIVE_STATUSES = {'watching','completed','on_hold'}
+SEASON_PAGE_SIZE = 500  # maximum allowed by the season endpoint
+SEASON_FIELDS = 'genres,synopsis,mean,num_list_users,media_type,start_season,start_date'
+
+
+def _get_all_pages(url: str, client_id: str, params: dict) -> list[dict]:
+    """Return the 'data' entries of every page of a MAL endpoint."""
+    headers = {"X-MAL-CLIENT-ID": client_id}
+    entries = []
+
+    while url is not None:
+        response = requests.get(url, headers=headers, params=params, timeout=30)
+        response.raise_for_status()
+        page = response.json()
+
+        entries.extend(page['data'])
+        url = page['paging'].get('next')
+        params = None  # the 'next' url already includes them
+
+        if url is not None:
+            time.sleep(SECONDS_BETWEEN_PAGES)
+
+    return entries
 
 
 def get_user_animelist(username: str, client_id: str) -> list[dict]:
@@ -16,26 +38,9 @@ def get_user_animelist(username: str, client_id: str) -> list[dict]:
 
     Raises requests.HTTPError if the user doesn't exist (404) or the list is private.
     """
-
     url = f"{BASE_URL}/users/{username}/animelist"
-    headers = {"X-MAL-CLIENT-ID": client_id}
-    params = {'fields' : 'list_status', 'limit' : PAGE_SIZE, 'nsfw' : 'true'}
-
-    all_anime = []
-
-    while url is not None:
-        response = requests.get(url, headers = headers, params = params, timeout = 10)
-        response.raise_for_status()
-        page = response.json()
-
-        all_anime.extend(page['data'])
-        url = page['paging'].get('next')
-        params = None
-
-        if url is not None:
-            time.sleep(SECONDS_BETWEEN_PAGES)
-
-    return all_anime
+    params = {'fields': 'list_status', 'limit': PAGE_SIZE, 'nsfw': 'true'}
+    return _get_all_pages(url, client_id, params)
 
 
 def split_animelist(entries: list[dict], threshold: int = LIKED_THRESHOLD) -> tuple[set, set]:
@@ -69,3 +74,10 @@ def get_related_anime(anime_id: int, client_id: str) -> list[tuple[int,str]]:
     datos = response.json()
 
     return [(rel['node']['id'], rel['relation_type']) for rel in datos.get('related_anime',[])]
+
+
+def get_season(year: int, season: str, client_id: str) -> list[dict]:
+    """Return the anime airing in a season ('winter', 'spring', 'summer' or 'fall')."""
+    url = f"{BASE_URL}/anime/season/{year}/{season}"
+    params = {'fields': SEASON_FIELDS, 'limit': SEASON_PAGE_SIZE}
+    return [entry['node'] for entry in _get_all_pages(url, client_id, params)]
