@@ -76,6 +76,29 @@ def get_related_anime(anime_id: int, client_id: str) -> list[tuple[int,str]]:
     return [(rel['node']['id'], rel['relation_type']) for rel in datos.get('related_anime',[])]
 
 
+def get_anime_links(anime_id: int, client_id: str) -> dict[str, list[tuple]]:
+    """Return the related anime and the user recommendations of one anime.
+
+    'related': (anime_id, relation_type) pairs.
+    'recommendations': (anime_id, number of votes) pairs.
+    Raises requests.HTTPError if the anime doesn't exist (404).
+    """
+    url = f'{BASE_URL}/anime/{anime_id}'
+    headers = {"X-MAL-CLIENT-ID": client_id}
+    params = {'fields': 'related_anime,recommendations'}
+
+    response = requests.get(url, headers=headers, params=params, timeout=10)
+    response.raise_for_status()
+    datos = response.json()
+
+    return {
+        'related': [(rel['node']['id'], rel['relation_type'])
+                    for rel in datos.get('related_anime', [])],
+        'recommendations': [(rec['node']['id'], rec['num_recommendations'])
+                            for rec in datos.get('recommendations', [])],
+    }
+
+
 def get_season(year: int, season: str, client_id: str) -> list[dict]:
     """Return the anime airing in a season ('winter', 'spring', 'summer' or 'fall')."""
     url = f"{BASE_URL}/anime/season/{year}/{season}"
