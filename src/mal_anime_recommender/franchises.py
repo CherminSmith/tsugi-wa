@@ -46,3 +46,27 @@ def saga_entry(
         if candidato not in en_lista:
             return candidato
     return anime_id
+
+
+def merge_rankings(
+    principal: list[int],
+    nuevos: list[int],
+    franquicia: dict[int, int],
+    k: int = 10,
+    n_nuevos: int = 3,
+) -> list[int]:
+    """Return k anime: the best of principal plus n_nuevos from nuevos, 1 per saga."""
+    elegidos = principal[:k - n_nuevos]
+    sagas = {franquicia.get(a, -a) for a in elegidos}
+
+    # Si se acaban los nuevos, seguimos con el resto del principal
+    for anime_id in nuevos + principal[k - n_nuevos:]:
+        if len(elegidos) == k:
+            break
+        saga = franquicia.get(anime_id, -anime_id) # sin saga conocida: es su propia saga
+        if saga in sagas:
+            continue
+        elegidos.append(anime_id)
+        sagas.add(saga)
+
+    return elegidos
