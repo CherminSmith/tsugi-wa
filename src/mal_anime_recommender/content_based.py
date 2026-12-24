@@ -1,5 +1,6 @@
 """Content-based recommender: genres + synopsis (TF-IDF)."""
 
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import scipy.sparse as sp
@@ -49,3 +50,18 @@ class ContentRecommender:
         puntos[puntos.index.isin(list(vistos_usuario))] = -np.inf
         top = np.argsort(puntos.to_numpy())[::-1][:k]
         return self.item_ids[top].tolist()
+
+    def save(self, folder: Path) -> None:
+         """Save the trained model to a folder."""
+         folder.mkdir(parents=True, exist_ok=True)
+         sp.save_npz(folder / 'features.npz', self.F )
+         np.save(folder / 'item_ids.npy', self.item_ids )
+
+    @classmethod
+    def load(cls, folder: Path) -> 'ContentRecommender':
+        """Load a model previously saved with save()."""
+        model = cls()
+        model.F = sp.load_npz(folder / 'features.npz')
+        model.item_ids = np.load(folder / 'item_ids.npy')
+        model.item_pos = pd.Index(model.item_ids)
+        return model
