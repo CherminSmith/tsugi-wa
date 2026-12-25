@@ -1,0 +1,3 @@
+[server]
+# Don't open the browser: in WSL, Streamlit waits for Chrome to close and never serves the page
+headless = true
