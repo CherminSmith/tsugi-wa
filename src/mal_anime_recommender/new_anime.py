@@ -19,6 +19,7 @@ def rank_new_anime(
     candidatos: pd.DataFrame,
     liked: set[int],
     en_lista: set[int],
+    peso_popularidad: float = PESO_POPULARIDAD
 ) -> list[int]:
     """Return the candidates not in the user's list, best first (similarity + popularity)."""
     disponibles = candidatos[~candidatos['anime_id'].isin(en_lista)].set_index('anime_id')
@@ -26,5 +27,10 @@ def rank_new_anime(
     parecido = modelo.scores(liked).loc[disponibles.index]
     popularidad = np.log1p(disponibles['num_list_users'])
 
-    puntos = _standardize(parecido) + PESO_POPULARIDAD * _standardize(popularidad)
+    puntos = _standardize(parecido) + peso_popularidad * _standardize(popularidad)
     return puntos.sort_values(ascending=False).index.tolist()
+
+
+def user_recommendations(recs: pd.DataFrame, anime_id: int) -> list[int]:
+     """Return what MAL users recommend to fans of an anime, best first."""
+     return recs.loc[recs['anime_id'] == anime_id, 'recommended_id'].tolist()
