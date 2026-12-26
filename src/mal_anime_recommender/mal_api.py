@@ -60,6 +60,15 @@ def split_animelist(entries: list[dict], threshold: int = LIKED_THRESHOLD) -> tu
     return liked, en_lista
 
 
+def pending_ids(entries: list[dict]) -> set[int]:
+    """Return the anime_ids of the user's 'plan to watch' list."""
+    return {
+        entry['node']['id']
+        for entry in entries
+        if entry['list_status']['status'] == 'plan_to_watch'
+    }
+
+
 def get_related_anime(anime_id: int, client_id: str) -> list[tuple[int,str]]:
     """Return (related anime_id, relation_type) pairs for one anime.
 
