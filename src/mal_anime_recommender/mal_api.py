@@ -10,7 +10,7 @@ SECONDS_BETWEEN_PAGES = 1
 LIKED_THRESHOLD = 8
 POSITIVE_STATUSES = {'watching','completed','on_hold'}
 SEASON_PAGE_SIZE = 500  # maximum allowed by the season endpoint
-SEASON_FIELDS = 'genres,synopsis,mean,num_list_users,media_type,start_season,start_date'
+SEASON_FIELDS = 'genres,synopsis,mean,num_list_users,media_type,start_season,start_date,rating'
 
 
 def _get_all_pages(url: str, client_id: str, params: dict) -> list[dict]:
@@ -94,7 +94,7 @@ def get_anime_links(anime_id: int, client_id: str) -> dict[str, list[tuple]]:
     """
     url = f'{BASE_URL}/anime/{anime_id}'
     headers = {"X-MAL-CLIENT-ID": client_id}
-    params = {'fields': 'related_anime,recommendations'}
+    params = {'fields': 'related_anime,recommendations', 'nsfw': 'true'}
 
     response = requests.get(url, headers=headers, params=params, timeout=10)
     response.raise_for_status()
@@ -111,5 +111,6 @@ def get_anime_links(anime_id: int, client_id: str) -> dict[str, list[tuple]]:
 def get_season(year: int, season: str, client_id: str) -> list[dict]:
     """Return the anime airing in a season ('winter', 'spring', 'summer' or 'fall')."""
     url = f"{BASE_URL}/anime/season/{year}/{season}"
-    params = {'fields': SEASON_FIELDS, 'limit': SEASON_PAGE_SIZE}
+    # Without nsfw, MAL silently hides anime like Lycoris Recoil or Suzume
+    params = {'fields': SEASON_FIELDS, 'limit': SEASON_PAGE_SIZE, 'nsfw': 'true'}
     return [entry['node'] for entry in _get_all_pages(url, client_id, params)]
