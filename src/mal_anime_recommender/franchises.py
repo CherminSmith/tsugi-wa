@@ -80,16 +80,40 @@ def next_in_line(
     orden: dict[int, list[int]],
     fechas: dict[int, pd.Timestamp],
     ultima_vista: pd.Timestamp | None,
-    pendientes: set[int],
+    excluidos: set[int],
 ) -> int | None:
-    """Return the first anime of the story line released after ultima_vista.
+    """Return the first anime of the story line released after ultima_vista, if any.
 
-    None if there is nothing newer, or if the user already plans to watch it.
+    excluidos: other versions of anime already seen (remakes, recaps...).
     """
     for candidato in orden.get(lineas.get(anime_id), []):
+        if candidato in excluidos:
+            continue
         if ultima_vista is None or fechas[candidato] > ultima_vista:
-            return None if candidato in pendientes else candidato
+            return candidato
     return None
+
+
+def next_sequel(
+    vistos_saga: set[int],
+    secuelas: dict[int, set[int]],
+    fechas: dict[int, pd.Timestamp],
+    ultima_vista: pd.Timestamp | None,
+    excluidos: set[int],
+) -> int | None:
+    """Return the first direct sequel of vistos_saga released after ultima_vista, if any.
+
+    For sagas that go on with a movie or a special.
+    """
+    candidatos = {
+        secuela
+        for anime_id in vistos_saga
+        for secuela in secuelas.get(anime_id, set())
+        if secuela not in vistos_saga
+        and secuela not in excluidos
+        and (ultima_vista is None or fechas[secuela] > ultima_vista)
+    }
+    return min(candidatos, key=lambda a: (fechas[a], a), default=None)
 
 
 def merge_rankings(

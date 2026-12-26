@@ -69,6 +69,15 @@ def pending_ids(entries: list[dict]) -> set[int]:
     }
 
 
+def unfinished_ids(entries: list[dict]) -> set[int]:
+    """Return the anime_ids the user is watching or has on hold."""
+    return {
+        entry['node']['id']
+        for entry in entries
+        if entry['list_status']['status'] in {'watching', 'on_hold'}
+    }
+
+
 def get_related_anime(anime_id: int, client_id: str) -> list[tuple[int,str]]:
     """Return (related anime_id, relation_type) pairs for one anime.
 

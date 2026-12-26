@@ -7,9 +7,10 @@ import requests
 from mal_anime_recommender.anilist_api import get_anilist_animelist
 from mal_anime_recommender.content_based import ContentRecommender
 from mal_anime_recommender.franchises import (
-    last_seen_dates, merge_rankings, next_in_line, saga_entry, split_by_franchise)
+    last_seen_dates, merge_rankings, next_in_line, next_sequel, saga_entry, split_by_franchise)
 from mal_anime_recommender.item_item import ItemItemRecommender
-from mal_anime_recommender.mal_api import get_user_animelist, pending_ids, split_animelist
+from mal_anime_recommender.mal_api import (
+    get_user_animelist, pending_ids, split_animelist, unfinished_ids)
 from mal_anime_recommender.new_anime import rank_new_anime, rank_similar_anime, user_recommendations
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
@@ -17,6 +18,7 @@ CONTENT_BASED = Path('artifacts')/'content_based'
 NEW_ANIME = Path('artifacts')/'new_anime.parquet'
 SAGAS = Path('artifacts')/'sagas.parquet'
 USER_RECS = Path('artifacts')/'user_recs.parquet'
+RELATIONS = Path('artifacts')/'relations.parquet'
 ALPHA_USUARIO = 0.15  # tuned in notebook 10
 PESO_POPULARIDAD_TITULO = 0.25  # judged by eye: with 1, popular anime beat similar ones
 FIRST_NEW_YEAR = 2021  # the ratings dataset ends around 2020
@@ -68,6 +70,11 @@ def load_recent_ids() -> set[int]:
 def load_user_recs() -> pd.DataFrame:
     """What MAL users recommend to fans of each anime, best first."""
     return pd.read_parquet(USER_RECS)
+@st.cache_data
+def load_relations(tipo: str) -> dict[int, set[int]]:
+    """Related anime of each anime. tipo: 'sequel' or 'version' (remakes, recaps...)."""
+    tabla = pd.read_parquet(RELATIONS)
+    return tabla[tabla['tipo'] == tipo].groupby('anime_id')['related_id'].agg(set).to_dict()
 @st.cache_data(ttl=3600)
 def fetch_animelist(plataforma: str, username: str) -> list[dict]:
     if plataforma == 'AniList':
@@ -86,6 +93,8 @@ orden = load_line_order()
 fechas = load_dates()
 recientes = load_recent_ids()
 recs_usuarios = load_user_recs()
+secuelas = load_relations('sequel')
+versiones = load_relations('version')
 
 
 def separar(ranking: list[int], liked: set[int], en_lista: set[int]) -> tuple[list[int], list[int]]:
@@ -107,7 +116,7 @@ def solo_recientes(ids: list[int]) -> list[int]:
 
 
 def recomendar_usuario(
-    liked: set[int], en_lista: set[int], pendientes: set[int]
+    liked: set[int], en_lista: set[int], pendientes: set[int], sin_terminar: set[int]
 ) -> tuple[list[int], list[int]]:
     """Return (continuar, descubrir): the item-item plus some slots for new anime."""
     vistos = en_lista - pendientes
@@ -115,15 +124,36 @@ def recomendar_usuario(
     principales = {a for ids in orden.values() for a in ids}
     ultimas = (last_seen_dates(vistos, franquicias, fechas)
                | last_seen_dates(vistos & principales, franquicias, fechas))
+    otras_versiones = {v for a in vistos for v in versiones.get(a, set())}
+    # Sagas whose latest entry is still being watched or on hold
+    a_medias = {
+        franquicias[a] for a in sin_terminar
+        if a in franquicias and a in fechas and fechas[a] == ultimas[franquicias[a]]
+    }
+    vistos_por_saga = {}
+    for a in vistos:
+        vistos_por_saga.setdefault(franquicias.get(a), set()).add(a)
+
+    def siguiente(anime_id: int) -> int | None:
+        """Next series of the saga; without series left, its next direct sequel.
+
+        None if there is nothing left, or if the user already plans to watch it.
+        """
+        saga = franquicias.get(anime_id)
+        if saga in a_medias:
+            return None
+        ultima = ultimas.get(saga)
+        candidato = next_in_line(anime_id, lineas, orden, fechas, ultima, otras_versiones)
+        if candidato is None:
+            candidato = next_sequel(
+                vistos_por_saga.get(saga, set()), secuelas, fechas, ultima, otras_versiones)
+        return None if candidato in pendientes else candidato
 
     def separar_usuario(ranking: list[int]) -> tuple[list[int], list[int]]:
         """Like separar(), but sagas only go forward from the latest anime seen."""
         continuar, descubrir = split_by_franchise(
             ranking, liked, en_lista, franquicias, k=len(ranking))
-        siguientes = [
-            next_in_line(a, lineas, orden, fechas, ultimas.get(franquicias.get(a)), pendientes)
-            for a in continuar
-        ]
+        siguientes = [siguiente(a) for a in continuar]
         return (
             [a for a in siguientes if a is not None],
             [saga_entry(a, lineas, orden, en_lista) for a in descubrir],
@@ -205,7 +235,8 @@ with tab_usuario:
             st.warning('No conocemos ninguno de los animes que te gustaron (nota ≥ 8), así que aún no podemos recomendarte nada.')
             st.stop()
 
-        continuar, descubrir = recomendar_usuario(liked, en_lista, pending_ids(entries))
+        continuar, descubrir = recomendar_usuario(
+            liked, en_lista, pending_ids(entries), unfinished_ids(entries))
 
         st.subheader('Descubre')
         for i, rec_id in enumerate(descubrir, start=1):
