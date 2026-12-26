@@ -4,8 +4,10 @@ import numpy as np
 import pandas as pd
 
 from mal_anime_recommender.content_based import ContentRecommender
+from mal_anime_recommender.item_item import ItemItemRecommender
 
 PESO_POPULARIDAD = 1  # chosen in the cold-start simulation
+PESO_CONTENIDO = 1    # tuned with what MAL users recommend: 39.5% of hits vs 25.6% without it
 
 def _standardize(x: pd.Series) -> pd.Series:
     """Rescale to mean 0 and standard deviation 1 (all zeros if every value is equal)."""
@@ -28,6 +30,20 @@ def rank_new_anime(
     popularidad = np.log1p(disponibles['num_list_users'])
 
     puntos = _standardize(parecido) + peso_popularidad * _standardize(popularidad)
+    return puntos.sort_values(ascending=False).index.tolist()
+
+
+def rank_similar_anime(
+    item_item: ItemItemRecommender,
+    contenido: ContentRecommender,
+    anime_id: int,
+) -> list[int]:
+    """Rank the anime both models know by similarity to one title (same audience + same theme)."""
+    publico = item_item.scores({anime_id})
+    tema = contenido.scores({anime_id})
+    comunes = publico.index.intersection(tema.index).drop(anime_id)
+
+    puntos = _standardize(publico[comunes]) + PESO_CONTENIDO * _standardize(tema[comunes])
     return puntos.sort_values(ascending=False).index.tolist()
 
 

@@ -8,7 +8,7 @@ from mal_anime_recommender.content_based import ContentRecommender
 from mal_anime_recommender.franchises import merge_rankings, saga_entry, split_by_franchise
 from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
-from mal_anime_recommender.new_anime import PESO_POPULARIDAD, rank_new_anime, user_recommendations
+from mal_anime_recommender.new_anime import rank_new_anime, rank_similar_anime, user_recommendations
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
 CONTENT_BASED = Path('artifacts')/'content_based'
@@ -16,7 +16,6 @@ NEW_ANIME = Path('artifacts')/'new_anime.parquet'
 SAGAS = Path('artifacts')/'sagas.parquet'
 USER_RECS = Path('artifacts')/'user_recs.parquet'
 ALPHA_USUARIO = 0.15  # tuned in notebook 10
-ALPHA_TITULO = 0.25   # one single anime: penalize popularity more
 PESO_POPULARIDAD_TITULO = 0.25  # judged by eye: with 1, popular anime beat similar ones
 FIRST_NEW_YEAR = 2021  # the ratings dataset ends around 2020
 
@@ -73,50 +72,56 @@ recientes = load_recent_ids()
 recs_usuarios = load_user_recs()
 
 
-def recomendar(
-    liked: set[int],
-    en_lista: set[int],
-    alpha: float,
-    peso_popularidad: float = PESO_POPULARIDAD,
-    recomendados: list[int] | None = None,
-) -> tuple[list[int], list[int]]:
-    """Return (continuar, descubrir) combining the item-item and the new anime.
+def separar(ranking: list[int], liked: set[int], en_lista: set[int]) -> tuple[list[int], list[int]]:
+    """Split a whole ranking into (continuar, descubrir).
 
-    recomendados: what MAL users recommend, best first. They go before the content-based.
+    1 anime per saga, starting each saga at its first unseen series.
     """
-    recomendados = recomendados or []
+    continuar, descubrir = split_by_franchise(
+        ranking, liked, en_lista, franquicias, k=len(ranking))
+    return tuple(
+        [saga_entry(a, franquicias, orden, en_lista) for a in ids]
+        for ids in (continuar, descubrir)
+    )
 
-    def separar(ranking: list[int]) -> tuple[list[int], list[int]]:
-        """Split the whole ranking by saga and start each saga at its first unseen series."""
-        continuar, descubrir = split_by_franchise(
-            ranking, liked, en_lista, franquicias, k=len(ranking))
-        return tuple(
-            [saga_entry(a, franquicias, orden, en_lista) for a in ids]
-            for ids in (continuar, descubrir)
-        )
 
+def solo_recientes(ids: list[int]) -> list[int]:
+    """If the first anime to watch is older than 2021, the item-item already knows it."""
+    return [a for a in ids if a in recientes]
+
+
+def recomendar_usuario(liked: set[int], en_lista: set[int]) -> tuple[list[int], list[int]]:
+    """Return (continuar, descubrir): the item-item plus some slots for new anime."""
+    # Empty if the user only likes anime the item-item doesn't know (e.g. since 2021)
     conocidos = liked & set(modelo.item_ids)
-    if conocidos:
-        ranking = modelo.recommend(conocidos, k=len(modelo.item_ids), alpha=alpha)
-        n_nuevos = 3
-    else:
-        # The item-item doesn't know them (e.g. since 2021): MAL users take its place
-        ranking = recomendados
-        n_nuevos = 0
-    continuar, descubrir = separar(ranking)
+    ranking = modelo.recommend(conocidos, k=len(modelo.item_ids)) if conocidos else []
+    continuar, descubrir = separar(ranking, liked, en_lista)
 
-    # Anime since 2021: the item-item doesn't know them, so they get their own slots
-    ranking_nuevos = recomendados + rank_new_anime(
-        modelo_contenido, nuevos, liked, en_lista, peso_popularidad)
-    continuar_nuevos, descubrir_nuevos = separar(ranking_nuevos)
-    # If the next anime to watch is older than 2021, leave it to the item-item
-    continuar_nuevos = [a for a in continuar_nuevos if a in recientes]
-    descubrir_nuevos = [a for a in descubrir_nuevos if a in recientes]
+    ranking_nuevos = rank_new_anime(modelo_contenido, nuevos, liked, en_lista)
+    continuar_nuevos, descubrir_nuevos = separar(ranking_nuevos, liked, en_lista)
 
     return (
-        merge_rankings(continuar, continuar_nuevos, franquicias, n_nuevos=n_nuevos),
-        merge_rankings(descubrir, descubrir_nuevos, franquicias, n_nuevos=n_nuevos),
+        merge_rankings(continuar, solo_recientes(continuar_nuevos), franquicias),
+        merge_rankings(descubrir, solo_recientes(descubrir_nuevos), franquicias),
     )
+
+
+def recomendar_titulo(anime_id: int) -> list[int]:
+    """What MAL users recommend goes first; our models fill the remaining slots."""
+    elegido = {anime_id}
+    _, de_usuarios = separar(user_recommendations(recs_usuarios, anime_id), elegido, elegido)
+
+    ranking_nuevos = rank_new_anime(
+        modelo_contenido, nuevos, elegido, elegido, PESO_POPULARIDAD_TITULO)
+    _, relleno = separar(ranking_nuevos, elegido, elegido)
+    relleno = solo_recientes(relleno)
+
+    if anime_id in modelo.item_pos and anime_id in modelo_contenido.item_ids:
+        _, parecidos = separar(
+            rank_similar_anime(modelo, modelo_contenido, anime_id), elegido, elegido)
+        relleno = merge_rankings(parecidos, relleno, franquicias)
+
+    return merge_rankings(de_usuarios, relleno, franquicias, n_nuevos=0)
 
 
 st.title('Anime Recommender')
@@ -134,14 +139,7 @@ with tab_titulo:
     )
 
     if anime_id is not None:
-        elegido = {anime_id}
-        _, recs = recomendar(
-            elegido,
-            elegido,
-            alpha=ALPHA_TITULO,
-            peso_popularidad=PESO_POPULARIDAD_TITULO,
-            recomendados=user_recommendations(recs_usuarios, anime_id),
-        )
+        recs = recomendar_titulo(anime_id)
 
         for i, rec_id in enumerate(recs, start=1):
             st.write(f'{i}. {nombres[rec_id]}')
@@ -169,7 +167,7 @@ with tab_usuario:
             st.warning('No conocemos ninguno de los animes que te gustaron (nota ≥ 8), así que aún no podemos recomendarte nada.')
             st.stop()
 
-        continuar, descubrir = recomendar(liked, en_lista, alpha=ALPHA_USUARIO)
+        continuar, descubrir = recomendar_usuario(liked, en_lista)
 
         st.subheader('Descubre')
         for i, rec_id in enumerate(descubrir, start=1):

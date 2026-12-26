@@ -41,6 +41,13 @@ class ItemItemRecommender:
         self.popularity = np.asarray(X.sum(axis=0)).ravel()  # fans per anime (column sums)
         return self
 
+    def scores(self, liked: set[int], alpha: float = 0.0) -> pd.Series:
+        """Return the score of every anime (index = anime_id) for what the user liked."""
+        idx = self.item_pos.get_indexer(list(liked))
+        idx = idx[idx >= 0]  # ignore anime the model doesn't know (-1)
+        # Divide by popularity^alpha so very popular anime lose weight (alpha=0: no change)
+        return pd.Series(self.S[idx].sum(axis=0) / self.popularity ** alpha, index=self.item_ids)
+
     def recommend(self, vistos_usuario: set, k: int = 10, alpha: float | None = None) -> list:
         """Return the k anime_ids most similar to the ones the user liked.
 
