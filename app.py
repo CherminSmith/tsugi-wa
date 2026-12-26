@@ -38,15 +38,21 @@ def load_franchises() -> dict[int, int]:
     tabla = pd.read_parquet(SAGAS)
     return dict(zip(tabla['anime_id'], tabla['franchise_id']))
 @st.cache_data
-def load_saga_order() -> dict[int, list[int]]:
-    """Series of each saga by air date: TV if there is any, otherwise ONA."""
+def load_lines() -> dict[int, int]:
+    """Story line of each anime: only prequels and sequels, not remakes (unlike franchises)."""
+    tabla = pd.read_parquet(SAGAS)
+    return dict(zip(tabla['anime_id'], tabla['line_id']))
+@st.cache_data
+def load_line_order() -> dict[int, list[int]]:
+    """Anime of each story line by air date: TV if there is any, otherwise ONA or movies."""
     tabla = pd.read_parquet(SAGAS).dropna(subset=['start_date'])
     # Same air date: our candidates go first (e.g. the main series before its comedy shorts)
     tabla['candidato'] = tabla['anime_id'].isin(load_new_anime()['anime_id'])
     tabla = tabla.sort_values(['start_date', 'candidato'], ascending=[True, False])
-    tv = tabla[tabla['type'] == 'tv'].groupby('franchise_id')['anime_id'].agg(list).to_dict()
-    ona = tabla[tabla['type'] == 'ona'].groupby('franchise_id')['anime_id'].agg(list).to_dict()
-    return {**ona, **tv}  # the last one wins: TV
+    orden = {}
+    for tipo in ['movie', 'ona', 'tv']:  # the last one wins: TV
+        orden |= tabla[tabla['type'] == tipo].groupby('line_id')['anime_id'].agg(list).to_dict()
+    return orden
 @st.cache_data
 def load_recent_ids() -> set[int]:
     """Anime released since FIRST_NEW_YEAR."""
@@ -67,7 +73,8 @@ modelo_contenido = load_content_model()
 nuevos = load_new_anime()
 nombres = load_anime_names()
 franquicias = load_franchises()
-orden = load_saga_order()
+lineas = load_lines()
+orden = load_line_order()
 recientes = load_recent_ids()
 recs_usuarios = load_user_recs()
 
@@ -75,12 +82,12 @@ recs_usuarios = load_user_recs()
 def separar(ranking: list[int], liked: set[int], en_lista: set[int]) -> tuple[list[int], list[int]]:
     """Split a whole ranking into (continuar, descubrir).
 
-    1 anime per saga, starting each saga at its first unseen series.
+    1 anime per saga, starting each story line at its first unseen series.
     """
     continuar, descubrir = split_by_franchise(
         ranking, liked, en_lista, franquicias, k=len(ranking))
     return tuple(
-        [saga_entry(a, franquicias, orden, en_lista) for a in ids]
+        [saga_entry(a, lineas, orden, en_lista) for a in ids]
         for ids in (continuar, descubrir)
     )
 

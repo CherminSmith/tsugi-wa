@@ -1,5 +1,11 @@
 """Split recommendations by franchise."""
 
+import numpy as np
+import pandas as pd
+import scipy.sparse as sp
+from scipy.sparse.csgraph import connected_components
+
+
 def split_by_franchise(
     ranking: list[int],
     liked: set[int],
@@ -70,3 +76,19 @@ def merge_rankings(
         sagas.add(saga)
 
     return elegidos
+
+
+def connected_groups(aristas: pd.DataFrame, nodos: pd.Series) -> pd.Series:
+    """Return the group of each anime (index = anime_id): linked anime share a group."""
+    nodos = pd.Index(nodos)
+    aristas = aristas[aristas['anime_id'].isin(nodos) & aristas['related_id'].isin(nodos)]
+
+    origen = nodos.get_indexer(aristas['anime_id'])
+    destino = nodos.get_indexer(aristas['related_id'])
+    grafo = sp.csr_matrix(
+        (np.ones(len(aristas)), (origen, destino)), shape=(len(nodos), len(nodos)))
+
+    _, etiquetas = connected_components(grafo, directed=False)
+    return pd.Series(etiquetas, index=nodos)
+
+
