@@ -67,6 +67,10 @@ def load_recent_ids() -> set[int]:
     tabla = pd.read_parquet(SAGAS)
     return set(tabla.loc[tabla['start_date'].dt.year >= FIRST_NEW_YEAR, 'anime_id'])
 @st.cache_data
+def load_movie_ids() -> set[int]:
+    tabla = pd.read_parquet(SAGAS)
+    return set(tabla.loc[tabla['type'] == 'movie', 'anime_id'])
+@st.cache_data
 def load_user_recs() -> pd.DataFrame:
     """What MAL users recommend to fans of each anime, best first."""
     return pd.read_parquet(USER_RECS)
@@ -94,6 +98,8 @@ fechas = load_dates()
 recientes = load_recent_ids()
 recs_usuarios = load_user_recs()
 secuelas = load_relations('sequel')
+peliculas = load_movie_ids()
+secuelas_pelicula = {a: ids & peliculas for a, ids in secuelas.items()}
 versiones = load_relations('version')
 
 
@@ -135,18 +141,25 @@ def recomendar_usuario(
         vistos_por_saga.setdefault(franquicias.get(a), set()).add(a)
 
     def siguiente(anime_id: int) -> int | None:
-        """Next series of the saga; without series left, its next direct sequel.
+        """Next series of the saga, or the movie that continues the story before it.
 
+        Without series left, its next direct sequel (movie, OVA or special).
         None if there is nothing left, or if the user already plans to watch it.
         """
         saga = franquicias.get(anime_id)
         if saga in a_medias:
             return None
         ultima = ultimas.get(saga)
+        vistos_saga = vistos_por_saga.get(saga, set())
         candidato = next_in_line(anime_id, lineas, orden, fechas, ultima, otras_versiones)
         if candidato is None:
-            candidato = next_sequel(
-                vistos_por_saga.get(saga, set()), secuelas, fechas, ultima, otras_versiones)
+            candidato = next_sequel(vistos_saga, secuelas, fechas, ultima, otras_versiones)
+        else:
+            # Made in Abyss: movie 3 goes before the second season
+            pelicula = next_sequel(
+                vistos_saga, secuelas_pelicula, fechas, ultima, otras_versiones)
+            if pelicula is not None and fechas[pelicula] < fechas[candidato]:
+                candidato = pelicula
         return None if candidato in pendientes else candidato
 
     def separar_usuario(ranking: list[int]) -> tuple[list[int], list[int]]:
