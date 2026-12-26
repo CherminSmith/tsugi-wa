@@ -54,6 +54,44 @@ def saga_entry(
     return anime_id
 
 
+def last_seen_dates(
+    vistos: set[int],
+    franquicia: dict[int, int],
+    fechas: dict[int, pd.Timestamp],
+) -> dict[int, pd.Timestamp]:
+    """Return the air date of the latest anime seen in each saga.
+
+    vistos must not include the user's plan to watch.
+    """
+    ultimas = {}
+    for anime_id in vistos:
+        if anime_id not in franquicia or anime_id not in fechas:
+            continue
+        saga = franquicia[anime_id]
+        fecha = fechas[anime_id]
+        if saga not in ultimas or fecha > ultimas[saga]:
+            ultimas[saga] = fecha
+    return ultimas
+
+
+def next_in_line(
+    anime_id: int,
+    lineas: dict[int, int],
+    orden: dict[int, list[int]],
+    fechas: dict[int, pd.Timestamp],
+    ultima_vista: pd.Timestamp | None,
+    pendientes: set[int],
+) -> int | None:
+    """Return the first anime of the story line released after ultima_vista.
+
+    None if there is nothing newer, or if the user already plans to watch it.
+    """
+    for candidato in orden.get(lineas.get(anime_id), []):
+        if ultima_vista is None or fechas[candidato] > ultima_vista:
+            return None if candidato in pendientes else candidato
+    return None
+
+
 def merge_rankings(
     principal: list[int],
     nuevos: list[int],

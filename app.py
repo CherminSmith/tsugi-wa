@@ -4,10 +4,12 @@ import pandas as pd
 import streamlit as st
 import requests
 
+from mal_anime_recommender.anilist_api import get_anilist_animelist
 from mal_anime_recommender.content_based import ContentRecommender
-from mal_anime_recommender.franchises import merge_rankings, saga_entry, split_by_franchise
+from mal_anime_recommender.franchises import (
+    last_seen_dates, merge_rankings, next_in_line, saga_entry, split_by_franchise)
 from mal_anime_recommender.item_item import ItemItemRecommender
-from mal_anime_recommender.mal_api import get_user_animelist, split_animelist
+from mal_anime_recommender.mal_api import get_user_animelist, pending_ids, split_animelist
 from mal_anime_recommender.new_anime import rank_new_anime, rank_similar_anime, user_recommendations
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
@@ -54,6 +56,10 @@ def load_line_order() -> dict[int, list[int]]:
         orden |= tabla[tabla['type'] == tipo].groupby('line_id')['anime_id'].agg(list).to_dict()
     return orden
 @st.cache_data
+def load_dates() -> dict[int, pd.Timestamp]:
+    tabla = pd.read_parquet(SAGAS).dropna(subset=['start_date'])
+    return dict(zip(tabla['anime_id'], tabla['start_date']))
+@st.cache_data
 def load_recent_ids() -> set[int]:
     """Anime released since FIRST_NEW_YEAR."""
     tabla = pd.read_parquet(SAGAS)
@@ -63,7 +69,9 @@ def load_user_recs() -> pd.DataFrame:
     """What MAL users recommend to fans of each anime, best first."""
     return pd.read_parquet(USER_RECS)
 @st.cache_data(ttl=3600)
-def fetch_animelist(username: str) -> list[dict]:
+def fetch_animelist(plataforma: str, username: str) -> list[dict]:
+    if plataforma == 'AniList':
+        return get_anilist_animelist(username)
     client_id = st.secrets['MAL_CLIENT_ID']
     return get_user_animelist(username, client_id)
 
@@ -75,6 +83,7 @@ nombres = load_anime_names()
 franquicias = load_franchises()
 lineas = load_lines()
 orden = load_line_order()
+fechas = load_dates()
 recientes = load_recent_ids()
 recs_usuarios = load_user_recs()
 
@@ -97,15 +106,36 @@ def solo_recientes(ids: list[int]) -> list[int]:
     return [a for a in ids if a in recientes]
 
 
-def recomendar_usuario(liked: set[int], en_lista: set[int]) -> tuple[list[int], list[int]]:
+def recomendar_usuario(
+    liked: set[int], en_lista: set[int], pendientes: set[int]
+) -> tuple[list[int], list[int]]:
     """Return (continuar, descubrir): the item-item plus some slots for new anime."""
+    vistos = en_lista - pendientes
+    # Main series win over extras: Kizumonogatari (2016 movies) is a prequel, not the latest entry
+    principales = {a for ids in orden.values() for a in ids}
+    ultimas = (last_seen_dates(vistos, franquicias, fechas)
+               | last_seen_dates(vistos & principales, franquicias, fechas))
+
+    def separar_usuario(ranking: list[int]) -> tuple[list[int], list[int]]:
+        """Like separar(), but sagas only go forward from the latest anime seen."""
+        continuar, descubrir = split_by_franchise(
+            ranking, liked, en_lista, franquicias, k=len(ranking))
+        siguientes = [
+            next_in_line(a, lineas, orden, fechas, ultimas.get(franquicias.get(a)), pendientes)
+            for a in continuar
+        ]
+        return (
+            [a for a in siguientes if a is not None],
+            [saga_entry(a, lineas, orden, en_lista) for a in descubrir],
+        )
+
     # Empty if the user only likes anime the item-item doesn't know (e.g. since 2021)
     conocidos = liked & set(modelo.item_ids)
     ranking = modelo.recommend(conocidos, k=len(modelo.item_ids)) if conocidos else []
-    continuar, descubrir = separar(ranking, liked, en_lista)
+    continuar, descubrir = separar_usuario(ranking)
 
     ranking_nuevos = rank_new_anime(modelo_contenido, nuevos, liked, en_lista)
-    continuar_nuevos, descubrir_nuevos = separar(ranking_nuevos, liked, en_lista)
+    continuar_nuevos, descubrir_nuevos = separar_usuario(ranking_nuevos)
 
     return (
         merge_rankings(continuar, solo_recientes(continuar_nuevos), franquicias),
@@ -153,18 +183,19 @@ with tab_titulo:
 
 
 with tab_usuario:
-    username = st.text_input('Tu usuario de MyAnimeList')
+    plataforma = st.radio('¿Dónde tienes tu lista?', ['MyAnimeList', 'AniList'], horizontal=True)
+    username = st.text_input('Tu usuario')
 
     if st.button('Recomendar') and username:
         try:
-            entries = fetch_animelist(username)
+            entries = fetch_animelist(plataforma, username)
         except requests.HTTPError as e:
             if e.response.status_code == 404:
-                st.error(f'No existe ningún usuario "{username}" en MyAnimeList.')
+                st.error(f'No existe ningún usuario "{username}" en {plataforma}.')
             elif e.response.status_code == 403:
-                st.error('La lista de este usuario es privada. Hazla pública en MAL para usar el recomendador.')
+                st.error(f'La lista de este usuario es privada. Hazla pública en {plataforma} para usar el recomendador.')
             else:
-                st.error('No se pudo consultar MyAnimeList. Inténtalo de nuevo en un rato.')
+                st.error(f'No se pudo consultar {plataforma}. Inténtalo de nuevo en un rato.')
             st.stop()
 
         liked, en_lista = split_animelist(entries)
@@ -174,7 +205,7 @@ with tab_usuario:
             st.warning('No conocemos ninguno de los animes que te gustaron (nota ≥ 8), así que aún no podemos recomendarte nada.')
             st.stop()
 
-        continuar, descubrir = recomendar_usuario(liked, en_lista)
+        continuar, descubrir = recomendar_usuario(liked, en_lista, pending_ids(entries))
 
         st.subheader('Descubre')
         for i, rec_id in enumerate(descubrir, start=1):
