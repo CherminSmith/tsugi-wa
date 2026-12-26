@@ -20,6 +20,13 @@ STATUSES = {
     'PLANNING': 'plan_to_watch'
 }
 
+# One AniList entry that MAL splits: MAL id -> the parts AniList doesn't have
+JOINED = {
+    51367: [53273],  # JoJo Part 6: Stone Ocean Part 2
+    50953: [51366],  # Bastard!!
+    36369: [36370, 36371],  # Ginga Eiyuu Densetsu: Seiran
+}
+
 def get_anilist_animelist(username: str) -> list[dict]:
     """Return a user's public anime list in the same format as get_user_animelist().
 
@@ -30,7 +37,7 @@ def get_anilist_animelist(username: str) -> list[dict]:
     response.raise_for_status()
     listas = response.json()['data']['MediaListCollection']['lists']
 
-    return[
+    entries = [
         {
             'node': {'id': entry['media']['idMal']},
             'list_status': {
@@ -42,3 +49,9 @@ def get_anilist_animelist(username: str) -> list[dict]:
         for entry in lista['entries']
         if entry['media']['idMal'] is not None # anime that MAL doesn't have
     ]
+    partes = [
+        {'node': {'id': parte}, 'list_status': entry['list_status']}
+        for entry in entries
+        for parte in JOINED.get(entry['node']['id'], [])
+    ]
+    return entries + partes
