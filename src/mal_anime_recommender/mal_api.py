@@ -69,12 +69,21 @@ def pending_ids(entries: list[dict]) -> set[int]:
     }
 
 
-def unfinished_ids(entries: list[dict]) -> set[int]:
-    """Return the anime_ids the user is watching or has on hold."""
+def watching_ids(entries: list[dict]) -> set[int]:
+    """Return the anime_ids the user is watching now."""
     return {
         entry['node']['id']
         for entry in entries
-        if entry['list_status']['status'] in {'watching', 'on_hold'}
+        if entry['list_status']['status'] == 'watching'
+    }
+
+
+def paused_ids(entries: list[dict]) -> set[int]:
+    """Return the anime_ids the user has on hold."""
+    return {
+        entry['node']['id']
+        for entry in entries
+        if entry['list_status']['status'] == 'on_hold'
     }
 
 
@@ -117,9 +126,11 @@ def get_anime_links(anime_id: int, client_id: str) -> dict[str, list[tuple]]:
     }
 
 
-def get_season(year: int, season: str, client_id: str) -> list[dict]:
+def get_season(
+    year: int, season: str, client_id: str, fields: str = SEASON_FIELDS
+) -> list[dict]:
     """Return the anime airing in a season ('winter', 'spring', 'summer' or 'fall')."""
     url = f"{BASE_URL}/anime/season/{year}/{season}"
     # Without nsfw, MAL silently hides anime like Lycoris Recoil or Suzume
-    params = {'fields': SEASON_FIELDS, 'limit': SEASON_PAGE_SIZE, 'nsfw': 'true'}
+    params = {'fields': fields, 'limit': SEASON_PAGE_SIZE, 'nsfw': 'true'}
     return [entry['node'] for entry in _get_all_pages(url, client_id, params)]

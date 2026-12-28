@@ -10,22 +10,29 @@ from mal_anime_recommender.franchises import (
     last_seen_dates, merge_rankings, next_in_line, next_sequel, saga_entry, split_by_franchise)
 from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import (
-    get_user_animelist, pending_ids, split_animelist, unfinished_ids)
+    get_user_animelist, paused_ids, pending_ids, split_animelist, watching_ids)
 from mal_anime_recommender.new_anime import rank_new_anime, rank_similar_anime, user_recommendations
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
+EASE = Path('artifacts')/'ease'
 CONTENT_BASED = Path('artifacts')/'content_based'
 NEW_ANIME = Path('artifacts')/'new_anime.parquet'
 SAGAS = Path('artifacts')/'sagas.parquet'
 USER_RECS = Path('artifacts')/'user_recs.parquet'
 RELATIONS = Path('artifacts')/'relations.parquet'
-ALPHA_USUARIO = 0.15  # tuned in notebook 10
+MINOR_EXTRAS = Path('artifacts')/'minor_extras.parquet'
+ALPHA_USUARIO = 0.15  # tuned in notebook 13
 PESO_POPULARIDAD_TITULO = 0.25  # judged by eye: with 1, popular anime beat similar ones
 FIRST_NEW_YEAR = 2021  # the ratings dataset ends around 2020
 
 @st.cache_resource
 def load_model() -> ItemItemRecommender:
-    return ItemItemRecommender.load(ARTIFACTS, alpha=ALPHA_USUARIO)
+    """Cosine similarity: which anime share audience with one title."""
+    return ItemItemRecommender.load(ARTIFACTS)
+@st.cache_resource
+def load_user_model() -> ItemItemRecommender:
+    """EASE weights (notebook 13): better for a whole list, 0.222 vs 0.150 of hits."""
+    return ItemItemRecommender.load(EASE, alpha=ALPHA_USUARIO)
 @st.cache_resource
 def load_content_model() -> ContentRecommender:
     return ContentRecommender.load(CONTENT_BASED)
@@ -47,9 +54,14 @@ def load_lines() -> dict[int, int]:
     tabla = pd.read_parquet(SAGAS)
     return dict(zip(tabla['anime_id'], tabla['line_id']))
 @st.cache_data
+def load_minor_extras() -> set[int]:
+    """Short 1-episode extras and music videos: we never recommend them."""
+    return set(pd.read_parquet(MINOR_EXTRAS)['anime_id'])
+@st.cache_data
 def load_line_order() -> dict[int, list[int]]:
     """Anime of each story line by air date: TV if there is any, otherwise ONA or movies."""
     tabla = pd.read_parquet(SAGAS).dropna(subset=['start_date'])
+    tabla = tabla[~tabla['anime_id'].isin(load_minor_extras())]
     # Same air date: our candidates go first (e.g. the main series before its comedy shorts)
     tabla['candidato'] = tabla['anime_id'].isin(load_new_anime()['anime_id'])
     tabla = tabla.sort_values(['start_date', 'candidato'], ascending=[True, False])
@@ -88,11 +100,13 @@ def fetch_animelist(plataforma: str, username: str) -> list[dict]:
 
 
 modelo = load_model()
+modelo_usuario = load_user_model()
 modelo_contenido = load_content_model()
 nuevos = load_new_anime()
 nombres = load_anime_names()
 franquicias = load_franchises()
 lineas = load_lines()
+extras = load_minor_extras()
 orden = load_line_order()
 fechas = load_dates()
 recientes = load_recent_ids()
@@ -121,34 +135,48 @@ def solo_recientes(ids: list[int]) -> list[int]:
     return [a for a in ids if a in recientes]
 
 
-def recomendar_usuario(
-    liked: set[int], en_lista: set[int], pendientes: set[int], sin_terminar: set[int]
-) -> tuple[list[int], list[int]]:
-    """Return (continuar, descubrir): the item-item plus some slots for new anime."""
-    vistos = en_lista - pendientes
+def nota_por_saga(entries: list[dict]) -> dict[int, int]:
+    """Return the user's mean score of each saga, rounded."""
+    notas = {}
+    for entry in entries:
+        saga, nota = franquicias.get(entry['node']['id']), entry['list_status']['score']
+        if saga is not None and nota > 0:
+            notas.setdefault(saga, []).append(nota)
+    return {saga: round(sum(n) / len(n)) for saga, n in notas.items()}
+
+
+def recomendar_usuario(entries: list[dict]) -> tuple[list[int], list[int]]:
+    """Return (continuar, descubrir): the EASE model plus the anime it doesn't know (2021+)."""
+    liked, en_lista = split_animelist(entries)
+    pausados = paused_ids(entries) - extras
+    vistos = en_lista - pending_ids(entries)
     # Main series win over extras: Kizumonogatari (2016 movies) is a prequel, not the latest entry
     principales = {a for ids in orden.values() for a in ids}
     ultimas = (last_seen_dates(vistos, franquicias, fechas)
                | last_seen_dates(vistos & principales, franquicias, fechas))
     otras_versiones = {v for a in vistos for v in versiones.get(a, set())}
-    # Sagas whose latest entry is still being watched or on hold
-    a_medias = {
-        franquicias[a] for a in sin_terminar
+    # Sagas the user is watching now: nothing to recommend until they finish
+    viendo = {franquicias[a] for a in watching_ids(entries) if a in franquicias}
+    # Sagas whose latest entry is on hold: that is the one to resume
+    en_pausa = {
+        franquicias[a]: a for a in pausados
         if a in franquicias and a in fechas and fechas[a] == ultimas[franquicias[a]]
     }
     vistos_por_saga = {}
-    for a in vistos:
+    for a in vistos - pausados:
         vistos_por_saga.setdefault(franquicias.get(a), set()).add(a)
 
     def siguiente(anime_id: int) -> int | None:
         """Next series of the saga, or the movie that continues the story before it.
 
         Without series left, its next direct sequel (movie, OVA or special).
-        None if there is nothing left, or if the user already plans to watch it.
+        If the latest entry is on hold, that one. None while watching the saga.
         """
         saga = franquicias.get(anime_id)
-        if saga in a_medias:
+        if saga in viendo:
             return None
+        if saga in en_pausa:
+            return en_pausa[saga]
         ultima = ultimas.get(saga)
         vistos_saga = vistos_por_saga.get(saga, set())
         candidato = next_in_line(anime_id, lineas, orden, fechas, ultima, otras_versiones)
@@ -160,28 +188,46 @@ def recomendar_usuario(
                 vistos_saga, secuelas_pelicula, fechas, ultima, otras_versiones)
             if pelicula is not None and fechas[pelicula] < fechas[candidato]:
                 candidato = pelicula
-        return None if candidato in pendientes else candidato
+        return candidato
 
     def separar_usuario(ranking: list[int]) -> tuple[list[int], list[int]]:
-        """Like separar(), but sagas only go forward from the latest anime seen."""
-        continuar, descubrir = split_by_franchise(
-            ranking, liked, en_lista, franquicias, k=len(ranking))
+        """Like separar(), but sagas only go forward from the latest anime seen.
+
+        Plan to watch and on hold can continue a saga, but they are not a discovery.
+        """
+        ranking = [a for a in ranking if a not in extras]
+        continuar, _ = split_by_franchise(
+            ranking, liked, vistos - pausados, franquicias, k=len(ranking))
+        _, descubrir = split_by_franchise(ranking, liked, en_lista, franquicias, k=len(ranking))
         siguientes = [siguiente(a) for a in continuar]
         return (
             [a for a in siguientes if a is not None],
             [saga_entry(a, lineas, orden, en_lista) for a in descubrir],
         )
 
-    # Empty if the user only likes anime the item-item doesn't know (e.g. since 2021)
-    conocidos = liked & set(modelo.item_ids)
-    ranking = modelo.recommend(conocidos, k=len(modelo.item_ids)) if conocidos else []
+    # Empty if the user only likes anime the model doesn't know (e.g. since 2021)
+    conocidos = liked & set(modelo_usuario.item_ids)
+    ranking = (
+        modelo_usuario.recommend(conocidos, k=len(modelo_usuario.item_ids)) if conocidos else [])
     continuar, descubrir = separar_usuario(ranking)
 
-    ranking_nuevos = rank_new_anime(modelo_contenido, nuevos, liked, en_lista)
+    ranking_nuevos = rank_new_anime(modelo_contenido, nuevos, liked, vistos)
     continuar_nuevos, descubrir_nuevos = separar_usuario(ranking_nuevos)
 
+    # Sagas the user rated best go first; ties follow the order of the models
+    notas = nota_por_saga(entries)
+    puestos = {}
+    for lista in (continuar, continuar_nuevos):
+        for puesto, a in enumerate(lista):
+            puestos[a] = min(puesto, puestos.get(a, puesto))
+    # The models never rank liked anime, so one on hold with a good score goes in here
+    for a in liked & set(en_pausa.values()):
+        if franquicias[a] not in viendo:
+            puestos.setdefault(a, len(puestos))
+    continuar = sorted(puestos, key=lambda a: (-notas[franquicias[a]], puestos[a]))
+
     return (
-        merge_rankings(continuar, solo_recientes(continuar_nuevos), franquicias),
+        merge_rankings(continuar, [], franquicias, n_nuevos=0),
         merge_rankings(descubrir, solo_recientes(descubrir_nuevos), franquicias),
     )
 
@@ -204,6 +250,13 @@ def recomendar_titulo(anime_id: int) -> list[int]:
     return merge_rankings(de_usuarios, relleno, franquicias, n_nuevos=0)
 
 
+def con_anio(anime_id: int) -> str:
+    """Name and year, e.g. 'Sousou no Frieren (2023)'."""
+    if anime_id in fechas:
+        return f'{nombres[anime_id]} ({fechas[anime_id].year})'
+    return nombres[anime_id]
+
+
 st.title('Anime Recommender')
 
 tab_titulo, tab_usuario = st.tabs(['Por título', 'Por usuario'])
@@ -222,7 +275,7 @@ with tab_titulo:
         recs = recomendar_titulo(anime_id)
 
         for i, rec_id in enumerate(recs, start=1):
-            st.write(f'{i}. {nombres[rec_id]}')
+            st.write(f'{i}. {con_anio(rec_id)}')
 
 
 with tab_usuario:
@@ -248,14 +301,19 @@ with tab_usuario:
             st.warning('No conocemos ninguno de los animes que te gustaron (nota ≥ 8), así que aún no podemos recomendarte nada.')
             st.stop()
 
-        continuar, descubrir = recomendar_usuario(
-            liked, en_lista, pending_ids(entries), unfinished_ids(entries))
+        continuar, descubrir = recomendar_usuario(entries)
+        pendientes, pausados = pending_ids(entries), paused_ids(entries)
 
         st.subheader('Descubre')
         for i, rec_id in enumerate(descubrir, start=1):
-            st.write(f'{i}. {nombres[rec_id]}')
+            st.write(f'{i}. {con_anio(rec_id)}')
 
         if continuar:
             st.subheader('Continúa tus sagas')
             for i, rec_id in enumerate(continuar, start=1):
-                st.write(f'{i}. {nombres[rec_id]}')
+                aviso = ''
+                if rec_id in pendientes:
+                    aviso = ' · *en tus pendientes*'
+                elif rec_id in pausados:
+                    aviso = ' · *lo tienes en pausa*'
+                st.write(f'{i}. {con_anio(rec_id)}{aviso}')
