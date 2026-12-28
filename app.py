@@ -234,7 +234,11 @@ def recomendar_usuario(entries: list[dict]) -> tuple[list[int], list[int]]:
     for a in liked & set(en_pausa.values()):
         if franquicias[a] not in viendo:
             puestos.setdefault(a, len(puestos))
-    continuar = sorted(puestos, key=lambda a: (-notas[franquicias[a]], puestos[a]))
+    # 1 per saga: each model may continue a different line. Series and movies win over specials
+    por_saga = {}
+    for a in sorted(puestos, key=lambda a: (a not in principales and a not in peliculas, puestos[a])):
+        por_saga.setdefault(franquicias[a], a)
+    continuar = sorted(por_saga.values(), key=lambda a: (-notas[franquicias[a]], puestos[a]))
 
     return (
         merge_rankings(continuar, [], franquicias, n_nuevos=0),
