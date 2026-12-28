@@ -13,6 +13,7 @@ from mal_anime_recommender.mal_api import (
     get_user_animelist, paused_ids, pending_ids, split_animelist, watching_ids)
 from mal_anime_recommender.new_anime import (
     rank_by_votes, rank_new_anime, rank_similar_anime, user_recommendations)
+from mal_anime_recommender.pending import new_sagas, rank_pending
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
 EASE = Path('artifacts')/'ease'
@@ -246,6 +247,26 @@ def recomendar_usuario(entries: list[dict]) -> tuple[list[int], list[int]]:
     )
 
 
+def recomendar_pendientes(entries: list[dict]) -> list[int]:
+    """Which new stories to start from the user's plan to watch, best first."""
+    liked, en_lista = split_animelist(entries)
+    pendientes = pending_ids(entries)
+    vistos = en_lista - pendientes
+    disponibles = pendientes - no_recomendables
+
+    conocidos = rank_pending(modelo_usuario, liked, disponibles)
+    recien_llegados = [
+        a for a in rank_by_votes(recs_usuarios, nuevos, liked, vistos)
+        if a in disponibles and a not in modelo_usuario.item_pos
+    ]
+    # Each saga starts at the beginning, even if the pending one is a later season
+    conocidos, recien_llegados = (
+        [saga_entry(a, lineas, orden, vistos) for a in new_sagas(ranking, vistos, franquicias)]
+        for ranking in (conocidos, recien_llegados)
+    )
+    return merge_rankings(conocidos, recien_llegados, franquicias)
+
+
 def recomendar_titulo(anime_id: int) -> list[int]:
     """What MAL users recommend goes first; our models fill the remaining slots."""
     elegido = {anime_id}
@@ -331,3 +352,9 @@ with tab_usuario:
                 elif rec_id in pausados:
                     aviso = ' · *lo tienes en pausa*'
                 st.write(f'{i}. {con_anio(rec_id)}{aviso}')
+
+        empezar = recomendar_pendientes(entries)
+        if empezar:
+            st.subheader('Empieza algo de tus pendientes')
+            for i, rec_id in enumerate(empezar, start=1):
+                st.write(f'{i}. {con_anio(rec_id)}')

@@ -12,3 +12,22 @@ def rank_pending(
      puntos = modelo.scores(liked, alpha=modelo.alpha)
      conocidos = [a for a in pendientes if a in modelo.item_pos]
      return puntos[conocidos].sort_values(ascending=False).index.tolist()
+
+
+def new_sagas(
+    ranking: list[int],
+    vistos: set[int],
+    franquicia: dict[int, int]
+) -> list[int]:
+    """Keep the best anime of each saga the user has not started."""
+    empezadas = {franquicia.get(a, -a) for a in vistos}
+    elegidos = []
+
+    for anime_id in ranking:
+        saga = franquicia.get(anime_id, -anime_id)
+        if saga in empezadas:
+            continue
+        elegidos.append(anime_id)
+        empezadas.add(saga)
+
+    return elegidos
