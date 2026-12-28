@@ -50,3 +50,26 @@ def rank_similar_anime(
 def user_recommendations(recs: pd.DataFrame, anime_id: int) -> list[int]:
      """Return what MAL users recommend to fans of an anime, best first."""
      return recs.loc[recs['anime_id'] == anime_id, 'recommended_id'].tolist()
+
+
+def rank_by_votes(
+    recs: pd.DataFrame,
+    candidatos: pd.DataFrame,
+    liked: set[int],
+    en_lista: set[int],
+    peso_popularidad: float = PESO_POPULARIDAD
+) -> list[int]:
+    """Rank the candidates by the votes that link them to anime the user liked."""
+    disponibles = candidatos[~candidatos['anime_id'].isin(en_lista)].set_index('anime_id')
+
+    recs = recs.assign(fuerza=np.log1p(recs['votes']))
+    de_mis_gustos = recs[recs['recommended_id'].isin(liked)]
+    suma = de_mis_gustos.groupby('anime_id')['fuerza'].sum()
+    cuantas = recs.groupby('anime_id').size()
+
+    votos = suma / (1 + np.log1p(cuantas))
+    votos = votos.reindex(disponibles.index).fillna(0)
+    popularidad = np.log1p(disponibles['num_list_users'])
+
+    puntos = _standardize(votos) + peso_popularidad * _standardize(popularidad)
+    return puntos.sort_values(ascending=False).index.tolist()

@@ -11,7 +11,8 @@ from mal_anime_recommender.franchises import (
 from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import (
     get_user_animelist, paused_ids, pending_ids, split_animelist, watching_ids)
-from mal_anime_recommender.new_anime import rank_new_anime, rank_similar_anime, user_recommendations
+from mal_anime_recommender.new_anime import (
+    rank_by_votes, rank_new_anime, rank_similar_anime, user_recommendations)
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
 EASE = Path('artifacts')/'ease'
@@ -212,7 +213,11 @@ def recomendar_usuario(entries: list[dict]) -> tuple[list[int], list[int]]:
     continuar, descubrir = separar_usuario(ranking)
 
     ranking_nuevos = rank_new_anime(modelo_contenido, nuevos, liked, vistos)
-    continuar_nuevos, descubrir_nuevos = separar_usuario(ranking_nuevos)
+    continuar_nuevos, _ = separar_usuario(ranking_nuevos)
+    # What MAL users recommend to fans of the liked anime: 0.67 of hits vs 0.46 by content
+    _, descubrir_nuevos = separar_usuario(rank_by_votes(recs_usuarios, nuevos, liked, vistos))
+    # These slots are for what EASE doesn't know: it already ranks early 2021 (e.g. Horimiya)
+    descubrir_nuevos = [a for a in descubrir_nuevos if a not in modelo_usuario.item_pos]
 
     # Sagas the user rated best go first; ties follow the order of the models
     notas = nota_por_saga(entries)
