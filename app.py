@@ -108,11 +108,15 @@ nombres = load_anime_names()
 franquicias = load_franchises()
 lineas = load_lines()
 extras = load_minor_extras()
-orden = load_line_order()
 fechas = load_dates()
+# Out of the cache: it changes every day
+sin_estrenar = {a for a, fecha in fechas.items() if fecha > pd.Timestamp.today()}
+no_recomendables = extras | sin_estrenar
+orden = {
+    linea: [a for a in ids if a not in sin_estrenar] for linea, ids in load_line_order().items()}
 recientes = load_recent_ids()
 recs_usuarios = load_user_recs()
-secuelas = load_relations('sequel')
+secuelas = {a: ids - sin_estrenar for a, ids in load_relations('sequel').items()}
 peliculas = load_movie_ids()
 secuelas_pelicula = {a: ids & peliculas for a, ids in secuelas.items()}
 versiones = load_relations('version')
@@ -123,6 +127,7 @@ def separar(ranking: list[int], liked: set[int], en_lista: set[int]) -> tuple[li
 
     1 anime per saga, starting each story line at its first unseen series.
     """
+    ranking = [a for a in ranking if a not in no_recomendables]
     continuar, descubrir = split_by_franchise(
         ranking, liked, en_lista, franquicias, k=len(ranking))
     return tuple(
@@ -196,7 +201,7 @@ def recomendar_usuario(entries: list[dict]) -> tuple[list[int], list[int]]:
 
         Plan to watch and on hold can continue a saga, but they are not a discovery.
         """
-        ranking = [a for a in ranking if a not in extras]
+        ranking = [a for a in ranking if a not in no_recomendables]
         continuar, _ = split_by_franchise(
             ranking, liked, vistos - pausados, franquicias, k=len(ranking))
         _, descubrir = split_by_franchise(ranking, liked, en_lista, franquicias, k=len(ranking))
