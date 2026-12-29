@@ -66,31 +66,37 @@ def load_frontier_ids() -> set[int]:
     return vecinos - antiguos
 
 
-def main() -> None:
-    client_id = load_client_id()
-    anime_ids = sorted(set(load_candidate_ids()) | load_frontier_ids())
-    done = load_done_ids()
-    pending = [a for a in anime_ids if a not in done]
-    print(f'{len(done):,} ya descargados, {len(pending):,} pendientes', flush=True)
+def download_links(pending: list[int], client_id: str, max_errors: int | None = None) -> int:
+    """Append the links of each anime to OUTPUT. Return how many failed.
 
+    max_errors: errors in a row before giving up (MAL is down). None: never.
+    """
+    failed = in_a_row = 0
     with open(OUTPUT, 'a') as f:
         for i, anime_id in enumerate(pending, start=1):
+            error = None
             try:
                 links = get_anime_links(anime_id, client_id)
                 status = 200
             except requests.HTTPError as e:
                 status = e.response.status_code
-                if status != 404:
-                    print(f'{anime_id}: error {status}, se reintentará en otra ejecución', flush=True)
-                    time.sleep(SECONDS_AFTER_ERROR)
-                    continue
                 # el anime ya no existe en MAL: lo guardamos vacío
                 links = {'related': [], 'recommendations': []}
+                if status != 404:
+                    error = f'error {status}'
             except requests.RequestException as e: # timeouts, sin conexión...
-                print(f'{anime_id}: {type(e).__name__}, se reintentará', flush=True)
+                error = type(e).__name__
+
+            if error is not None:
+                print(f'{anime_id}: {error}, se reintentará en otra ejecución', flush=True)
+                failed += 1
+                in_a_row += 1
+                if max_errors is not None and in_a_row >= max_errors:
+                    raise RuntimeError(f'{in_a_row} errores seguidos: MAL no responde')
                 time.sleep(SECONDS_AFTER_ERROR)
                 continue
 
+            in_a_row = 0
             registro = {'anime_id': anime_id, 'status': status, **links}
             f.write(json.dumps(registro)+ '\n')
             f.flush()
@@ -98,6 +104,16 @@ def main() -> None:
             if i % 100 == 0:
                 print(f'{i:,}/{len(pending):,}', flush=True)
             time.sleep(SECONDS_BETWEEN_REQUESTS)
+    return failed
+
+
+def main() -> None:
+    client_id = load_client_id()
+    anime_ids = sorted(set(load_candidate_ids()) | load_frontier_ids())
+    done = load_done_ids()
+    pending = [a for a in anime_ids if a not in done]
+    print(f'{len(done):,} ya descargados, {len(pending):,} pendientes', flush=True)
+    download_links(pending, client_id)
 
 
 if __name__ == '__main__':

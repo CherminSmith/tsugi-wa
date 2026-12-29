@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from datetime import date
+
 from mal_anime_recommender.content_based import ContentRecommender
 from mal_anime_recommender.item_item import ItemItemRecommender
 
@@ -87,3 +89,17 @@ def last_seasons(candidatos: pd.DataFrame, temporadas: int = 2) -> pd.DataFrame:
     """Return the anime of the latest seasons we have data for."""
     numero = candidatos['year'] * 4 + candidatos['season'].map(ORDEN_TEMPORADAS)
     return candidatos[numero > numero.max() - temporadas]
+
+
+def seasons_until(hoy: date, desde: int = 2021) -> list[tuple[int, str]]:
+    """Return every (year, season) from the year 'desde' to the current season."""
+    actual = hoy.year * 4 + (hoy.month - 1) // 3
+    todas = [
+        (year, season)
+        for year in range(desde, hoy.year + 1)
+        for season in ORDEN_TEMPORADAS
+    ]
+    return [
+        (year, season) for year, season in todas
+        if year * 4 + ORDEN_TEMPORADAS[season] <= actual
+    ]
