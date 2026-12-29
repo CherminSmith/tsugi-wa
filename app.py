@@ -12,7 +12,7 @@ from mal_anime_recommender.item_item import ItemItemRecommender
 from mal_anime_recommender.mal_api import (
     get_user_animelist, paused_ids, pending_ids, split_animelist, watching_ids)
 from mal_anime_recommender.new_anime import (
-    rank_by_votes, rank_new_anime, rank_similar_anime, user_recommendations)
+    last_seasons, rank_by_votes, rank_new_anime, rank_similar_anime, user_recommendations)
 from mal_anime_recommender.pending import new_sagas, rank_pending
 
 ARTIFACTS = Path('artifacts')/'item_item_full'
@@ -267,6 +267,20 @@ def recomendar_pendientes(entries: list[dict]) -> list[int]:
     return merge_rankings(conocidos, recien_llegados, franquicias)
 
 
+def recomendar_novedades(entries: list[dict], ya_salen: set[int], k: int = 5) -> list[int]:
+    """New stories of the last two seasons, best first. ya_salen: shown in other sections."""
+    liked, en_lista = split_animelist(entries)
+    vistos = en_lista - pending_ids(entries)
+
+    ranking = [
+        a for a in rank_by_votes(recs_usuarios, last_seasons(nuevos), liked, vistos)
+        if a not in no_recomendables
+        and a not in ya_salen
+        and saga_entry(a, lineas, orden, set()) == a  # no later seasons of an older story
+    ]
+    return new_sagas(ranking, vistos, franquicias)[:k]
+
+
 def recomendar_titulo(anime_id: int) -> list[int]:
     """What MAL users recommend goes first; our models fill the remaining slots."""
     elegido = {anime_id}
@@ -358,3 +372,10 @@ with tab_usuario:
             st.subheader('Empieza algo de tus pendientes')
             for i, rec_id in enumerate(empezar, start=1):
                 st.write(f'{i}. {con_anio(rec_id)}')
+
+        novedades = recomendar_novedades(entries, {*descubrir, *continuar, *empezar})
+        if novedades:
+            st.subheader('Novedades')
+            for i, rec_id in enumerate(novedades, start=1):
+                aviso = ' · *en tus pendientes*' if rec_id in pendientes else ''
+                st.write(f'{i}. {con_anio(rec_id)}{aviso}')

@@ -9,7 +9,7 @@ from mal_anime_recommender.item_item import ItemItemRecommender
 PESO_POPULARIDAD = 1  # chosen in the cold-start simulation
 PESO_CONTENIDO = 1    # tuned with what MAL users recommend: 39.5% of hits vs 25.6% without it
 PESO_NOTA = 1         # blind test: the new anime they rejected had low scores
-
+ORDEN_TEMPORADAS = {'winter': 0, 'spring': 1, 'summer': 2, 'fall': 3}
 
 def _standardize(x: pd.Series) -> pd.Series:
     """Rescale to mean 0 and standard deviation 1 (all zeros if every value is equal)."""
@@ -81,3 +81,9 @@ def rank_by_votes(
         + peso_nota * _standardize(nota)
     )
     return puntos.sort_values(ascending=False).index.tolist()
+
+
+def last_seasons(candidatos: pd.DataFrame, temporadas: int = 2) -> pd.DataFrame:
+    """Return the anime of the latest seasons we have data for."""
+    numero = candidatos['year'] * 4 + candidatos['season'].map(ORDEN_TEMPORADAS)
+    return candidatos[numero > numero.max() - temporadas]
