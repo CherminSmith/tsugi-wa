@@ -8,6 +8,8 @@ from mal_anime_recommender.item_item import ItemItemRecommender
 
 PESO_POPULARIDAD = 1  # chosen in the cold-start simulation
 PESO_CONTENIDO = 1    # tuned with what MAL users recommend: 39.5% of hits vs 25.6% without it
+PESO_NOTA = 1         # blind test: the new anime they rejected had low scores
+
 
 def _standardize(x: pd.Series) -> pd.Series:
     """Rescale to mean 0 and standard deviation 1 (all zeros if every value is equal)."""
@@ -57,7 +59,8 @@ def rank_by_votes(
     candidatos: pd.DataFrame,
     liked: set[int],
     en_lista: set[int],
-    peso_popularidad: float = PESO_POPULARIDAD
+    peso_popularidad: float = PESO_POPULARIDAD,
+    peso_nota: float = PESO_NOTA
 ) -> list[int]:
     """Rank the candidates by the votes that link them to anime the user liked."""
     disponibles = candidatos[~candidatos['anime_id'].isin(en_lista)].set_index('anime_id')
@@ -71,5 +74,10 @@ def rank_by_votes(
     votos = votos.reindex(disponibles.index).fillna(0)
     popularidad = np.log1p(disponibles['num_list_users'])
 
-    puntos = _standardize(votos) + peso_popularidad * _standardize(popularidad)
+    nota = disponibles['mean']
+    puntos = (
+        _standardize(votos)
+        + peso_popularidad * _standardize(popularidad)
+        + peso_nota * _standardize(nota)
+    )
     return puntos.sort_values(ascending=False).index.tolist()
