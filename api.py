@@ -54,6 +54,7 @@ def ficha(anime_id: int) -> dict:
         'id': int(anime_id),
         'name': motor.nombres[anime_id],
         'year': fecha.year if fecha is not None else None,
+        'picture': motor.imagenes.get(anime_id),
     }
 
 

@@ -54,6 +54,9 @@ class AnimeEngine:
             sagas.loc[sagas['start_date'].dt.year >= FIRST_NEW_YEAR, 'anime_id'])
         self.peliculas = set(sagas.loc[sagas['type'] == 'movie', 'anime_id'])
 
+        imagenes = pd.read_parquet(artifacts/'pictures.parquet')
+        self.imagenes = dict(zip(imagenes['anime_id'], imagenes['picture']))
+
         relaciones = pd.read_parquet(artifacts/'relations.parquet')
         self.versiones = _related(relaciones, 'version')
         self._todas_secuelas = _related(relaciones, 'sequel')

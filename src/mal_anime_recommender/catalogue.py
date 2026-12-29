@@ -219,6 +219,19 @@ def sequels_and_versions(
     return tabla.drop_duplicates().reset_index(drop=True)
 
 
+def pictures(nuevos: pd.DataFrame, antiguas: Path, sagas: pd.DataFrame) -> pd.DataFrame:
+    """anime_id and picture (its address in MAL) of every anime of the app that has one."""
+    registros = pd.read_json(antiguas, lines=True)['pictures']
+    viejas = {int(a): imagen for registro in registros for a, imagen in registro.items()}
+    recientes = {
+        a: imagen.get('large') or imagen.get('medium')
+        for a, imagen in zip(nuevos['id'], nuevos['main_picture']) if imagen
+    }
+    tabla = pd.DataFrame((viejas | recientes).items(), columns=['anime_id', 'picture'])
+    con_nombre = sagas.dropna(subset=['name'])['anime_id']
+    return tabla[tabla['anime_id'].isin(con_nombre)].dropna().reset_index(drop=True)
+
+
 def build(raw: Path, item_ids: list[int], output: Path, hoy: pd.Timestamp) -> dict[str, int]:
     """Write every table of the app in output. Return the number of rows of each one."""
     nuevos = pd.read_parquet(raw/'new_anime.parquet')
@@ -246,6 +259,7 @@ def build(raw: Path, item_ids: list[int], output: Path, hoy: pd.Timestamp) -> di
         'user_recs': user_recs(links, sagas, hoy),
         'minor_extras': extras,
         'relations': sequels_and_versions(rel, sagas, extras),
+        'pictures': pictures(nuevos, raw/'old_pictures.jsonl', sagas),
     }
 
     output.mkdir(parents=True, exist_ok=True)
