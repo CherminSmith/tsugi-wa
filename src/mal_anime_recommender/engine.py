@@ -15,6 +15,7 @@ from mal_anime_recommender.mal_api import paused_ids, pending_ids, split_animeli
 from mal_anime_recommender.new_anime import (
     last_seasons, rank_by_votes, rank_new_anime, rank_similar_anime, user_recommendations)
 from mal_anime_recommender.pending import new_sagas, rank_pending
+from mal_anime_recommender.reasons import reasons_by_audience, reasons_by_votes
 
 ALPHA_USUARIO = 0.15  # tuned in notebook 13
 PESO_POPULARIDAD_TITULO = 0.25  # judged by eye: with 1, popular anime beat similar ones
@@ -261,6 +262,20 @@ class AnimeEngine:
             relleno = merge_rankings(parecidos, relleno, self.franquicias)
 
         return merge_rankings(de_usuarios, relleno, self.franquicias, n_nuevos=0)
+
+    def motivos(self, anime_id: int, liked: set[int]) -> tuple[str, list[int]] | None:
+        """Why we recommend an anime: (type, liked anime). None if we don't have a good reason.
+
+        'votes': MAL users recommend it to fans of those anime. They explain it better.
+        'audience': people who liked those anime usually like this one.
+        """
+        votos = reasons_by_votes(self.recs_usuarios, anime_id, liked, self.franquicias)
+        if votos:
+            return 'votes', votos
+        publico = reasons_by_audience(self.modelo_usuario, anime_id, liked, self.franquicias)
+        if publico:
+            return 'audience', publico
+        return None
 
     def con_anio(self, anime_id: int) -> str:
         """Name and year, e.g. 'Sousou no Frieren (2023)'."""

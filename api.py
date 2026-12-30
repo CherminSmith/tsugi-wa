@@ -81,14 +81,21 @@ def por_usuario(platform: Platform, username: Username) -> dict:
 
     pendientes, pausados = pending_ids(entries), paused_ids(entries)
 
-    def con_estado(anime_id: int) -> dict:
-        """status: whether the user already has it in the list, to show a notice."""
+    def tarjeta(anime_id: int, seccion: str) -> dict:
+        """status: whether the user already has it in the list, to show a notice.
+
+        reason: which liked anime lead to it. In 'continue' the reason is the saga itself.
+        """
         estado = (
             'pending' if anime_id in pendientes else 'paused' if anime_id in pausados else None)
-        return {**ficha(anime_id), 'status': estado}
+        motivo = motor.motivos(anime_id, liked) if seccion != 'continue' else None
+        if motivo is not None:
+            tipo, animes = motivo
+            motivo = {'type': tipo, 'anime': [ficha(a) for a in animes]}
+        return {**ficha(anime_id), 'status': estado, 'reason': motivo}
 
     secciones = {
         'discover': descubrir, 'continue': continuar, 'pending': empezar, 'new': novedades}
     respuesta['sections'] = {
-        nombre: [con_estado(a) for a in ids] for nombre, ids in secciones.items()}
+        nombre: [tarjeta(a, nombre) for a in ids] for nombre, ids in secciones.items()}
     return respuesta
