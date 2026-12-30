@@ -47,12 +47,12 @@ def leer_lista(platform: Platform, username: str) -> list[dict]:
     except requests.HTTPError as e:
         status = e.response.status_code
         if status == 404:
-            raise HTTPException(404, 'Ese usuario no existe o su perfil es privado') from e
+            raise HTTPException(404, 'That user does not exist or the profile is private') from e
         if status == 403 and platform == 'mal':
-            raise HTTPException(403, 'La lista de este usuario es privada') from e
-        raise HTTPException(502, 'No se pudo leer la lista, prueba en un rato') from e
+            raise HTTPException(403, 'The list of this user is private') from e
+        raise HTTPException(502, 'Could not read the list, try again in a while') from e
     except requests.RequestException as e:  # timeouts, no connection...
-        raise HTTPException(502, 'No se pudo leer la lista, prueba en un rato') from e
+        raise HTTPException(502, 'Could not read the list, try again in a while') from e
 
 
 def ficha(anime_id: int) -> dict:
@@ -70,7 +70,7 @@ def ficha(anime_id: int) -> dict:
 def por_titulo(anime_id: int) -> list[dict]:
     """Anime similar to one title."""
     if anime_id not in motor.nombres.index:
-        raise HTTPException(status_code=404, detail='No conocemos ese anime')
+        raise HTTPException(status_code=404, detail='We do not know that anime')
     return [ficha(a) for a in motor.recomendar_titulo(anime_id)]
 
 
@@ -90,11 +90,11 @@ def detalles_mal(anime_id: int) -> dict:
 def detalles(anime_id: int) -> dict:
     """What an anime is about. We ask MAL now, so the score is always up to date."""
     if anime_id not in motor.nombres.index:
-        raise HTTPException(status_code=404, detail='No conocemos ese anime')
+        raise HTTPException(status_code=404, detail='We do not know that anime')
     try:
         datos = detalles_mal(anime_id)
     except requests.RequestException as e:
-        raise HTTPException(502, 'No se pudo leer la ficha en MyAnimeList') from e
+        raise HTTPException(502, 'Could not read the details on MyAnimeList') from e
     segundos = datos.get('average_episode_duration') or 0
     return {
         **ficha(anime_id),

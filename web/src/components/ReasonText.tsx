@@ -14,12 +14,12 @@ export default function ReasonText({ reason, generic }: { reason: Reason | null;
         ))}
       </div>
       <p>
-        {reason.type === 'votes' ? 'Lo recomiendan fans de ' : 'Suele gustar a fans de '}
+        {reason.type === 'votes' ? 'Recommended by fans of ' : 'Often liked by fans of '}
         <strong>{first.name}</strong>
         {second && (
           <>
             {' '}
-            y <strong>{second.name}</strong>
+            and <strong>{second.name}</strong>
           </>
         )}
       </p>

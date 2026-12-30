@@ -11,27 +11,27 @@ import Tabs from './Tabs'
 const SECTIONS: { name: SectionName; label: string; subtitle: string; generic: string }[] = [
   {
     name: 'discover',
-    label: 'Descubre',
-    subtitle: 'Historias que aún no tienes en tu lista',
-    generic: 'Encaja con el conjunto de tu lista',
+    label: 'Discover',
+    subtitle: 'Stories that aren’t on your list yet',
+    generic: 'Fits your list as a whole',
   },
   {
     name: 'continue',
-    label: 'Sagas',
-    subtitle: 'Lo que toca después de lo que has visto',
-    generic: 'Sigue una saga que te gustó',
+    label: 'Continue',
+    subtitle: 'What comes after what you have watched',
+    generic: 'Continues a story you liked',
   },
   {
     name: 'pending',
-    label: 'Pendientes',
-    subtitle: 'Por dónde empezar lo que ya tenías apuntado',
-    generic: 'Encaja con el conjunto de tu lista',
+    label: 'Planned',
+    subtitle: 'Where to start with your plan to watch',
+    generic: 'Fits your list as a whole',
   },
   {
     name: 'new',
-    label: 'Novedades',
-    subtitle: 'Historias nuevas de las dos últimas temporadas',
-    generic: 'De lo más visto y mejor valorado de estos meses',
+    label: 'New',
+    subtitle: 'New stories from the last two seasons',
+    generic: 'Among the most watched and best rated right now',
   },
 ]
 
@@ -62,8 +62,8 @@ export default function UserMode({ onOpen }: { onOpen: (opened: Opened) => void 
   return (
     <>
       <div className="intro">
-        <h1>¿Qué anime veo ahora?</h1>
-        <p>Leemos tu lista pública y te decimos qué ver, y por qué. No guardamos tu lista.</p>
+        <h1>What anime should I watch next?</h1>
+        <p>We read your public list and tell you what to watch, and why. We don’t store your list.</p>
         <SearchForm loading={state.step === 'loading'} onSearch={search} />
       </div>
       {state.step === 'loading' && <LoadingRail />}
@@ -94,7 +94,7 @@ function Results({ platform, username, data, onOpen, onBack }: ResultsProps) {
       <div className="user-bar">
         <h1>{username}</h1>
         <button type="button" className="text-button" onClick={onBack}>
-          Cambiar usuario
+          Change user
         </button>
       </div>
 
@@ -102,7 +102,7 @@ function Results({ platform, username, data, onOpen, onBack }: ResultsProps) {
         <>
           <Tabs
             className="tabs"
-            label="Secciones"
+            label="Sections"
             options={visible}
             selected={selected}
             onSelect={setSelected}
@@ -119,8 +119,8 @@ function Results({ platform, username, data, onOpen, onBack }: ResultsProps) {
         </>
       ) : (
         <p className="message">
-          Aún no podemos recomendarte nada: necesitamos algún anime con un 8 o más en tu lista.
-          Pon nota a tus favoritos y vuelve.
+          We can’t recommend anything yet: we need an anime with a score of 8 or more on your list.
+          Rate your favorites and come back.
         </p>
       )}
     </>

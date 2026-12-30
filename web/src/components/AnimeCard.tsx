@@ -2,7 +2,7 @@ import type { Anime, Recommendation } from '../api'
 import Picture from './Picture'
 import ReasonText from './ReasonText'
 
-const STATUS_TEXT = { pending: 'En pendientes', paused: 'En pausa' }
+const STATUS_TEXT = { pending: 'Planned', paused: 'On hold' }
 
 type Props = {
   anime: Anime | Recommendation

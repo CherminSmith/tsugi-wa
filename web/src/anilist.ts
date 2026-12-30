@@ -43,14 +43,14 @@ export async function fetchAnilistDetails(
       signal,
     })
   } catch {
-    throw new Error('No hemos podido conectar con AniList. Prueba otra vez en un rato.')
+    throw new Error('We couldn’t connect to AniList. Try again in a while.')
   }
   if (response.status === 404) return null
   if (response.status === 429) {
-    throw new Error('AniList pide ir más despacio. Espera un minuto y vuelve a abrir la ficha.')
+    throw new Error('AniList is asking us to slow down. Wait a minute and open it again.')
   }
   if (!response.ok) {
-    throw new Error('AniList no responde ahora mismo. Prueba otra vez en un rato.')
+    throw new Error('AniList isn’t answering right now. Try again in a while.')
   }
   const media: Media = (await response.json()).data.Media
   return {

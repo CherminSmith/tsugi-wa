@@ -33,12 +33,12 @@ export default function TitleMode({ onOpen }: { onOpen: (opened: Opened) => void
   return (
     <>
       <div className="intro">
-        <h1>¿Algo como…?</h1>
-        <p>Escribe un anime que te haya gustado y te decimos cuál ver después.</p>
+        <h1>Something like…?</h1>
+        <p>Type an anime you liked and we’ll tell you what to watch next.</p>
         <input
           className="title-input"
           type="search"
-          aria-label="Nombre del anime"
+          aria-label="Anime name"
           placeholder="Death Note, Frieren…"
           value={text}
           onChange={(event) => {
@@ -59,7 +59,7 @@ export default function TitleMode({ onOpen }: { onOpen: (opened: Opened) => void
       )}
       {state.step === 'done' && (
         <>
-          <h2>Si te gustó {state.chosen.name}</h2>
+          <h2>If you liked {state.chosen.name}</h2>
           {/* Nobody chooses a site here: the one of their last search, or MyAnimeList */}
           <Rail
             anime={state.similar}
@@ -106,7 +106,7 @@ function Suggestions({ text, onChoose }: { text: string; onChoose: (anime: Anime
     )
   }
   if (found.text === text && found.anime.length === 0) {
-    return <p className="message">No conocemos ningún anime con ese nombre. Prueba con otro.</p>
+    return <p className="message">We don’t know any anime with that name. Try another one.</p>
   }
   return (
     <ul className="suggestions">

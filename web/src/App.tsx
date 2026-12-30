@@ -16,10 +16,10 @@ export default function App() {
       <header>
         <Tabs<Mode>
           className="modes"
-          label="Cómo quieres buscar"
+          label="How do you want to search"
           options={[
-            { name: 'user', label: 'Con tu lista' },
-            { name: 'title', label: 'Con un anime' },
+            { name: 'user', label: 'From my list' },
+            { name: 'title', label: 'From one anime' },
           ]}
           selected={mode}
           onSelect={setMode}
@@ -35,7 +35,7 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        Datos de MyAnimeList y AniList. No somos parte de ninguna de las dos.
+        Data from MyAnimeList and AniList. We are not part of either of them.
       </footer>
 
       {opened && (

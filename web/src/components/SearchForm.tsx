@@ -24,7 +24,7 @@ export default function SearchForm({ loading, onSearch }: Props) {
   return (
     <form className="search" onSubmit={submit}>
       <fieldset className="platforms">
-        <legend className="visually-hidden">¿Dónde tienes tu lista?</legend>
+        <legend className="visually-hidden">Where is your list?</legend>
         {(['mal', 'anilist'] as const).map((option) => (
           <label key={option}>
             <input
@@ -41,8 +41,8 @@ export default function SearchForm({ loading, onSearch }: Props) {
       <div className="search-row">
         <input
           type="text"
-          aria-label="Tu usuario"
-          placeholder="Tu usuario"
+          aria-label="Your username"
+          placeholder="Your username"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
           autoCapitalize="none"
@@ -51,7 +51,7 @@ export default function SearchForm({ loading, onSearch }: Props) {
           required
         />
         <button type="submit" disabled={loading}>
-          {loading ? 'Buscando…' : 'Recomendar'}
+          {loading ? 'Searching…' : 'Recommend'}
         </button>
       </div>
     </form>

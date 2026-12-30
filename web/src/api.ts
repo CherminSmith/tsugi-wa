@@ -42,7 +42,7 @@ export type Details = {
 }
 
 export const PLATFORM_NAMES: Record<Platform, string> = { mal: 'MyAnimeList', anilist: 'AniList' }
-const OUR_FAULT = 'Algo ha fallado por nuestra parte. Prueba otra vez en un rato.'
+const OUR_FAULT = 'Something went wrong on our side. Try again in a while.'
 
 /** Ask our API. messages: what to say for each error code. */
 async function get<T>(
@@ -54,7 +54,7 @@ async function get<T>(
   try {
     response = await fetch(`/api${path}`, { signal })
   } catch {
-    throw new Error('No hay conexión. Comprueba tu internet y vuelve a probar.')
+    throw new Error('No connection. Check your internet and try again.')
   }
   if (!response.ok) throw new Error(messages[response.status] ?? OUR_FAULT)
   return response.json()
@@ -64,10 +64,10 @@ async function get<T>(
 export function fetchRecommendations(platform: Platform, username: string) {
   const site = PLATFORM_NAMES[platform]
   return get<UserResponse>(`/users/${platform}/${encodeURIComponent(username)}`, {
-    403: `La lista de «${username}» es privada. Hazla pública en ${site} y vuelve a probar.`,
-    404: `No encontramos a «${username}» en ${site}. Revisa el nombre y que el perfil sea público.`,
-    422: 'El usuario solo puede llevar letras, números, guiones y guiones bajos.',
-    502: `No hemos podido leer la lista en ${site}. Prueba otra vez en un rato.`,
+    403: `The list of “${username}” is private. Make it public on ${site} and try again.`,
+    404: `We can’t find “${username}” on ${site}. Check the name, and that the profile is public.`,
+    422: 'A username can only have letters, numbers, hyphens and underscores.',
+    502: `We couldn’t read the list on ${site}. Try again in a while.`,
   })
 }
 
@@ -94,7 +94,7 @@ export async function fetchDetails(
   }
   const details = await get<Omit<Details, 'source' | 'url'>>(
     `/anime/${anime.id}`,
-    { 502: 'MyAnimeList no responde ahora mismo. Prueba otra vez en un rato.' },
+    { 502: 'MyAnimeList isn’t answering right now. Try again in a while.' },
     signal,
   )
   return { ...details, source: 'mal', url: `https://myanimelist.net/anime/${anime.id}` }

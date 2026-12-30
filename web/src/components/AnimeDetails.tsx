@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchDetails, PLATFORM_NAMES } from '../api'
 import type { Anime, Details, Platform, Recommendation } from '../api'
-import { genreName, typeName } from '../spanish'
+import { typeName } from '../typeNames'
 import Picture from './Picture'
 import ReasonText from './ReasonText'
 
@@ -53,17 +53,17 @@ export default function AnimeDetails({ opened, onClose }: { opened: Opened; onCl
           <ReasonText reason={'reason' in anime ? anime.reason : null} generic={generic} />
         )}
 
-        {!details && !error && <p role="status">Buscando de qué va…</p>}
+        {!details && !error && <p role="status">Looking up what it’s about…</p>}
         {error && <p role="alert">{error}</p>}
         {details && <Synopsis details={details} />}
 
         <div className="details-actions">
           <button type="button" onClick={onClose}>
-            Cerrar
+            Close
           </button>
           {details && (
             <a href={details.url} target="_blank" rel="noreferrer">
-              Ver y añadir en {PLATFORM_NAMES[details.source]}
+              View and add on {PLATFORM_NAMES[details.source]}
             </a>
           )}
         </div>
@@ -78,18 +78,18 @@ function Facts({ details, year }: { details: Details; year: number | null }) {
     type && typeName(type),
     year,
     // A film has one episode: its length is what matters
-    episodes && type !== 'movie' && `${episodes} ${episodes === 1 ? 'episodio' : 'episodios'}`,
+    episodes && type !== 'movie' && `${episodes} ${episodes === 1 ? 'episode' : 'episodes'}`,
     minutes && `${minutes} min`,
   ].filter(Boolean)
-  // Each site writes its scores in its own way: 8,78 and 87 %
+  // Each site writes its scores in its own way: 8.78 and 87%
   const scoreText =
-    source === 'mal' ? score?.toLocaleString('es', { minimumFractionDigits: 2 }) : `${score} %`
+    source === 'mal' ? score?.toFixed(2) : `${score}%`
   return (
     <>
       <p className="facts">{facts.join(' · ')}</p>
       {score && (
         <p className="score">
-          <strong>{scoreText}</strong> en {PLATFORM_NAMES[source]}
+          <strong>{scoreText}</strong> on {PLATFORM_NAMES[source]}
         </p>
       )}
     </>
@@ -100,16 +100,16 @@ function Synopsis({ details }: { details: Details }) {
   const site = PLATFORM_NAMES[details.source]
   return (
     <>
-      {details.genres.length > 0 && <p>{details.genres.map(genreName).join(', ')}</p>}
+      {details.genres.length > 0 && <p>{details.genres.join(', ')}</p>}
       {details.synopsis ? (
         <>
-          <h3>Sinopsis de {site}, en inglés</h3>
-          <p className="synopsis" lang="en">
+          <h3>Synopsis from {site}</h3>
+          <p className="synopsis">
             {details.synopsis}
           </p>
         </>
       ) : (
-        <p>{site} aún no tiene sinopsis de este anime.</p>
+        <p>{site} doesn’t have a synopsis for this anime yet.</p>
       )}
     </>
   )
