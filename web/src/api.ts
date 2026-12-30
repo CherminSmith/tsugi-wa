@@ -1,5 +1,7 @@
 // Everything about talking to our Python API. The types copy what api.py answers.
 
+import { fetchAnilistDetails } from './anilist'
+
 export type Platform = 'mal' | 'anilist'
 
 export type Anime = {
@@ -28,38 +30,72 @@ export type UserResponse = {
   sections: Partial<Record<SectionName, Recommendation[]>>
 }
 
-const PLATFORM_NAMES: Record<Platform, string> = { mal: 'MyAnimeList', anilist: 'AniList' }
-
-function errorMessage(status: number, platform: Platform, username: string): string {
-  const site = PLATFORM_NAMES[platform]
-  if (status === 404) {
-    return `No encontramos a «${username}» en ${site}. Revisa el nombre y que el perfil sea público.`
-  }
-  if (status === 403) {
-    return `La lista de «${username}» es privada. Hazla pública en ${site} y vuelve a probar.`
-  }
-  if (status === 422) {
-    return 'El usuario solo puede llevar letras, números, guiones y guiones bajos.'
-  }
-  if (status === 502) {
-    return `No hemos podido leer la lista en ${site}. Prueba otra vez en un rato.`
-  }
-  return 'Algo ha fallado por nuestra parte. Prueba otra vez en un rato.'
+export type Details = {
+  source: Platform // where it all comes from: we always name it and link to it
+  url: string
+  synopsis: string | null
+  genres: string[]
+  score: number | null // 0-10 in MyAnimeList, 0-100 in AniList
+  type: string | null
+  episodes: number | null
+  minutes: number | null
 }
 
-/** Ask for every section of a user. Throws an Error with a message ready to show. */
-export async function fetchRecommendations(
-  platform: Platform,
-  username: string,
-): Promise<UserResponse> {
+export const PLATFORM_NAMES: Record<Platform, string> = { mal: 'MyAnimeList', anilist: 'AniList' }
+const OUR_FAULT = 'Algo ha fallado por nuestra parte. Prueba otra vez en un rato.'
+
+/** Ask our API. messages: what to say for each error code. */
+async function get<T>(
+  path: string,
+  messages: Record<number, string>,
+  signal?: AbortSignal,
+): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api/users/${platform}/${encodeURIComponent(username)}`)
+    response = await fetch(`/api${path}`, { signal })
   } catch {
     throw new Error('No hay conexión. Comprueba tu internet y vuelve a probar.')
   }
-  if (!response.ok) {
-    throw new Error(errorMessage(response.status, platform, username))
-  }
+  if (!response.ok) throw new Error(messages[response.status] ?? OUR_FAULT)
   return response.json()
+}
+
+/** Every section of a user. */
+export function fetchRecommendations(platform: Platform, username: string) {
+  const site = PLATFORM_NAMES[platform]
+  return get<UserResponse>(`/users/${platform}/${encodeURIComponent(username)}`, {
+    403: `La lista de «${username}» es privada. Hazla pública en ${site} y vuelve a probar.`,
+    404: `No encontramos a «${username}» en ${site}. Revisa el nombre y que el perfil sea público.`,
+    422: 'El usuario solo puede llevar letras, números, guiones y guiones bajos.',
+    502: `No hemos podido leer la lista en ${site}. Prueba otra vez en un rato.`,
+  })
+}
+
+/** Anime whose name looks like the text. */
+export function searchAnime(text: string, signal: AbortSignal) {
+  return get<Anime[]>(`/search?q=${encodeURIComponent(text)}`, {}, signal)
+}
+
+/** Anime similar to one title. */
+export function fetchSimilar(id: number) {
+  return get<Anime[]>(`/titles/${id}`, {})
+}
+
+/** What an anime is about, from the site that the user uses. */
+export async function fetchDetails(
+  anime: Anime,
+  platform: Platform,
+  signal: AbortSignal,
+): Promise<Details> {
+  if (platform === 'anilist') {
+    const details = await fetchAnilistDetails(anime, signal)
+    if (details) return details
+    // AniList doesn't have a few anime that MyAnimeList has: show that one instead
+  }
+  const details = await get<Omit<Details, 'source' | 'url'>>(
+    `/anime/${anime.id}`,
+    { 502: 'MyAnimeList no responde ahora mismo. Prueba otra vez en un rato.' },
+    signal,
+  )
+  return { ...details, source: 'mal', url: `https://myanimelist.net/anime/${anime.id}` }
 }

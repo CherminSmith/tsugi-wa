@@ -10,7 +10,9 @@ SECONDS_BETWEEN_PAGES = 1
 LIKED_THRESHOLD = 8
 POSITIVE_STATUSES = {'watching','completed','on_hold'}
 SEASON_PAGE_SIZE = 500  # maximum allowed by the season endpoint
-SEASON_FIELDS = 'genres,synopsis,mean,num_list_users,media_type,start_season,start_date,rating'
+SEASON_FIELDS = ('genres,synopsis,mean,num_list_users,media_type,start_season,start_date,rating,'
+                 'alternative_titles')
+DETAIL_FIELDS = 'synopsis,genres,mean,media_type,num_episodes,average_episode_duration'
 
 
 def _get_all_pages(url: str, client_id: str, params: dict) -> list[dict]:
@@ -124,6 +126,18 @@ def get_anime_links(anime_id: int, client_id: str) -> dict[str, list[tuple]]:
         'recommendations': [(rec['node']['id'], rec['num_recommendations'])
                             for rec in datos.get('recommendations', [])],
     }
+
+
+def get_anime_details(anime_id: int, client_id: str) -> dict:
+    """Return synopsis, genres, score and episodes of one anime.
+
+    Raises requests.HTTPError if the anime doesn't exist (404).
+    """
+    response = requests.get(
+        f'{BASE_URL}/anime/{anime_id}', headers={'X-MAL-CLIENT-ID': client_id},
+        params={'fields': DETAIL_FIELDS, 'nsfw': 'true'}, timeout=10)
+    response.raise_for_status()
+    return response.json()
 
 
 def get_season(

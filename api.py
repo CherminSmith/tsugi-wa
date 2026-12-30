@@ -1,24 +1,32 @@
-"""API of the recommender: other apps ask, it answers with data."""
+"""API of the recommender: other apps ask, it answers with data.
+
+If the web is built (npm run build in web/), it also serves it: a single program for everything.
+"""
 
 import os
 import tomllib
+from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
 import requests
-from fastapi import FastAPI, HTTPException
+from fastapi import APIRouter, FastAPI, HTTPException, Query
 from fastapi import Path as PathParam
+from fastapi.staticfiles import StaticFiles
 
 from mal_anime_recommender.anilist_api import get_anilist_animelist
 from mal_anime_recommender.engine import AnimeEngine
 from mal_anime_recommender.mal_api import (
-    get_user_animelist, paused_ids, pending_ids, split_animelist)
+    get_anime_details, get_user_animelist, paused_ids, pending_ids, split_animelist)
 
 Platform = Literal['mal', 'anilist']
 # The name goes inside a MAL address: only letters, numbers, _ and -
 Username = Annotated[str, PathParam(pattern=r'^[A-Za-z0-9_-]{2,30}$')]
 
+WEB = Path('web')/'dist'
+
 app = FastAPI(title='Anime Recommender')
+router = APIRouter(prefix='/api')
 motor = AnimeEngine()  # only once, when the server starts
 
 
@@ -58,7 +66,7 @@ def ficha(anime_id: int) -> dict:
     }
 
 
-@app.get('/titles/{anime_id}')
+@router.get('/titles/{anime_id}')
 def por_titulo(anime_id: int) -> list[dict]:
     """Anime similar to one title."""
     if anime_id not in motor.nombres.index:
@@ -66,7 +74,40 @@ def por_titulo(anime_id: int) -> list[dict]:
     return [ficha(a) for a in motor.recomendar_titulo(anime_id)]
 
 
-@app.get('/users/{platform}/{username}')
+@router.get('/search')
+def buscar(q: Annotated[str, Query(min_length=2, max_length=100)]) -> list[dict]:
+    """Anime whose name looks like the text, for the search box."""
+    return [ficha(a) for a in motor.buscador.search(q)]
+
+
+@lru_cache(maxsize=2000)
+def detalles_mal(anime_id: int) -> dict:
+    """Remember the last ones: the same popular anime are opened again and again."""
+    return get_anime_details(anime_id, load_client_id())
+
+
+@router.get('/anime/{anime_id}')
+def detalles(anime_id: int) -> dict:
+    """What an anime is about. We ask MAL now, so the score is always up to date."""
+    if anime_id not in motor.nombres.index:
+        raise HTTPException(status_code=404, detail='No conocemos ese anime')
+    try:
+        datos = detalles_mal(anime_id)
+    except requests.RequestException as e:
+        raise HTTPException(502, 'No se pudo leer la ficha en MyAnimeList') from e
+    segundos = datos.get('average_episode_duration') or 0
+    return {
+        **ficha(anime_id),
+        'synopsis': datos.get('synopsis') or None,
+        'genres': [g['name'] for g in datos.get('genres', [])],
+        'score': datos.get('mean'),
+        'type': datos.get('media_type'),
+        'episodes': datos.get('num_episodes') or None,  # 0 = MAL doesn't know
+        'minutes': round(segundos / 60) or None,
+    }
+
+
+@router.get('/users/{platform}/{username}')
 def por_usuario(platform: Platform, username: Username) -> dict:
     """Every section for a user. A section without anime comes as an empty list."""
     entries = leer_lista(platform, username)
@@ -99,3 +140,8 @@ def por_usuario(platform: Platform, username: Username) -> dict:
     respuesta['sections'] = {
         nombre: [tarjeta(a, nombre) for a in ids] for nombre, ids in secciones.items()}
     return respuesta
+
+
+app.include_router(router)
+if WEB.exists():  # the last one: it answers everything that isn't /api
+    app.mount('/', StaticFiles(directory=WEB, html=True))

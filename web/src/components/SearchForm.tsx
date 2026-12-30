@@ -1,21 +1,7 @@
 import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import type { Platform } from '../api'
-
-const STORAGE_KEY = 'last-search'
-
-/** The last search, saved only in this phone or browser. */
-function loadLastSearch(): { platform: Platform; username: string } {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
-    return {
-      platform: saved.platform === 'anilist' ? 'anilist' : 'mal',
-      username: typeof saved.username === 'string' ? saved.username : '',
-    }
-  } catch {
-    return { platform: 'mal', username: '' }
-  }
-}
+import { loadLastSearch, saveLastSearch } from '../lastSearch'
 
 type Props = {
   loading: boolean
@@ -31,11 +17,7 @@ export default function SearchForm({ loading, onSearch }: Props) {
     event.preventDefault() // without this, the browser reloads the page
     const name = username.trim()
     if (!name) return
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ platform, username: name }))
-    } catch {
-      // private mode: it only means we won't remember the name
-    }
+    saveLastSearch({ platform, username: name })
     onSearch(platform, name)
   }
 

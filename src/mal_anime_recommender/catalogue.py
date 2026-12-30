@@ -232,6 +232,25 @@ def pictures(nuevos: pd.DataFrame, antiguas: Path, sagas: pd.DataFrame) -> pd.Da
     return tabla[tabla['anime_id'].isin(con_nombre)].dropna().reset_index(drop=True)
 
 
+def search_names(nuevos: pd.DataFrame, viejos: pd.DataFrame, sagas: pd.DataFrame) -> pd.DataFrame:
+    """What the search box needs: name, English name ('' if unknown) and number of users."""
+    antiguos = pd.DataFrame({
+        'anime_id': viejos['MAL_ID'],
+        'name': viejos['Name'],
+        'english': viejos['English name'].replace('Unknown', ''),
+        'users': viejos['Members'],
+    })
+    recientes = pd.DataFrame({
+        'anime_id': nuevos['id'],
+        'name': nuevos['title'],
+        'english': nuevos['alternative_titles'].str['en'].fillna(''),
+        'users': nuevos['num_list_users'],
+    })
+    tabla = pd.concat([antiguos, recientes]).drop_duplicates('anime_id', keep='last')
+    con_nombre = sagas.dropna(subset=['name'])['anime_id']
+    return tabla[tabla['anime_id'].isin(con_nombre)].reset_index(drop=True)
+
+
 def build(raw: Path, item_ids: list[int], output: Path, hoy: pd.Timestamp) -> dict[str, int]:
     """Write every table of the app in output. Return the number of rows of each one."""
     nuevos = pd.read_parquet(raw/'new_anime.parquet')
@@ -259,6 +278,7 @@ def build(raw: Path, item_ids: list[int], output: Path, hoy: pd.Timestamp) -> di
         'user_recs': user_recs(links, sagas, hoy),
         'minor_extras': extras,
         'relations': sequels_and_versions(rel, sagas, extras),
+        'search_names': search_names(nuevos, viejos, sagas),
         'pictures': pictures(nuevos, raw/'old_pictures.jsonl', sagas),
     }
 

@@ -1,51 +1,30 @@
-import { useState } from 'react'
-import type { Reason, Recommendation } from '../api'
+import type { Anime, Recommendation } from '../api'
+import Picture from './Picture'
+import ReasonText from './ReasonText'
 
 const STATUS_TEXT = { pending: 'En pendientes', paused: 'En pausa' }
 
-export default function AnimeCard({ anime }: { anime: Recommendation }) {
+type Props = {
+  anime: Anime | Recommendation
+  generic?: string
+  onOpen: () => void
+}
+
+export default function AnimeCard({ anime, generic, onOpen }: Props) {
+  // By title there is no list, so there is no status or reason either
+  const status = 'status' in anime ? anime.status : null
+  const reason = 'reason' in anime ? anime.reason : null
   return (
     <article className="card">
-      <a href={`https://myanimelist.net/anime/${anime.id}`} target="_blank" rel="noreferrer">
-        <div className="poster">
+      <button type="button" className="card-button" onClick={onOpen}>
+        <span className="poster">
           <Picture url={anime.picture} />
-          {anime.status && <span className="status">{STATUS_TEXT[anime.status]}</span>}
-        </div>
-        <h3>{anime.name}</h3>
-      </a>
+          {status && <span className="status">{STATUS_TEXT[status]}</span>}
+        </span>
+        <span className="card-name">{anime.name}</span>
+      </button>
       {anime.year && <p className="year">{anime.year}</p>}
-      {anime.reason && <ReasonText reason={anime.reason} />}
+      {generic && <ReasonText reason={reason} generic={generic} />}
     </article>
-  )
-}
-
-/** The cover, or a plain box if there is none or it doesn't load. */
-function Picture({ url }: { url: string | null }) {
-  const [failed, setFailed] = useState(false)
-  if (!url || failed) return <div className="no-picture" />
-  // alt is empty: the name is already written next to it
-  return <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
-}
-
-function ReasonText({ reason }: { reason: Reason }) {
-  const names = reason.anime.map((a) => a.name)
-  return (
-    <div className="reason">
-      <div className="reason-covers">
-        {reason.anime.map((a) => (
-          <Picture key={a.id} url={a.picture} />
-        ))}
-      </div>
-      <p>
-        {reason.type === 'votes' ? 'Lo recomiendan fans de ' : 'Suele gustar a fans de '}
-        <strong>{names[0]}</strong>
-        {names[1] && (
-          <>
-            {' '}
-            y <strong>{names[1]}</strong>
-          </>
-        )}
-      </p>
-    </div>
   )
 }

@@ -1,11 +1,12 @@
 :root {
   --night: #16232b; /* page */
-  --night-raised: #21323c; /* inputs, empty covers */
+  --night-raised: #21323c; /* inputs, empty covers, details */
   --line: #3a4f5b;
   --paper: #f3efe6; /* main text */
   --mist: #a9bac3; /* secondary text */
-  --lamp: #ffc93c; /* the one accent: what you can press, and notices */
-  --card: 158px;
+  --lamp: #ffc93c; /* the one accent: what is chosen, what you can press, and notices */
+  /* As wide as the height allows: a whole card should fit without scrolling down */
+  --card: clamp(148px, 25vh, 210px);
   --side: 20px;
 
   color-scheme: dark;
@@ -29,6 +30,19 @@ body {
   margin: 0 auto;
 }
 
+button,
+input {
+  font: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
 :focus-visible {
   outline: 3px solid var(--lamp);
   outline-offset: 3px;
@@ -43,13 +57,38 @@ body {
   white-space: nowrap;
 }
 
-/* Header and form */
+/* With your list / with an anime */
 
-.header {
-  padding: 36px var(--side) 0;
+.modes {
+  display: flex;
+  gap: 4px;
+  margin: 12px var(--side) 0;
+  padding: 4px;
+  max-width: 480px;
+  border-radius: 12px;
+  background: var(--night-raised);
 }
 
-h1 {
+.modes button {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 9px;
+  color: var(--mist);
+}
+
+.modes button[aria-pressed='true'] {
+  font-weight: 700;
+  color: var(--paper);
+  background: var(--line);
+}
+
+/* First screen of each mode */
+
+.intro {
+  padding: 28px var(--side) 0;
+}
+
+.intro h1 {
   font-size: clamp(2rem, 9vw, 3.25rem);
   font-weight: 900;
   line-height: 1.08;
@@ -57,7 +96,7 @@ h1 {
   text-wrap: balance;
 }
 
-.header > p {
+.intro > p {
   margin-top: 12px;
   max-width: 44ch;
   color: var(--mist);
@@ -97,33 +136,40 @@ h1 {
 }
 
 .search-row input,
-.search-row button {
+.title-input {
   height: 50px;
-  border-radius: 10px;
-  font: inherit;
-  font-size: 1rem; /* smaller than 16px, iPhone zooms in when typing */
-}
-
-.search-row input {
-  flex: 1;
   min-width: 0;
   padding: 0 14px;
   border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 1rem; /* smaller than 16px, iPhone zooms in when typing */
   color: inherit;
   background: var(--night-raised);
 }
 
-.search-row input::placeholder {
+.search-row input {
+  flex: 1;
+}
+
+.title-input {
+  width: 100%;
+  max-width: 480px;
+  margin-top: 24px;
+}
+
+.search-row input::placeholder,
+.title-input::placeholder {
   color: var(--mist);
 }
 
-.search-row button {
+.search-row button,
+.details-actions a {
+  height: 50px;
   padding: 0 18px;
-  border: 0;
+  border-radius: 10px;
   font-weight: 700;
   color: var(--night);
   background: var(--lamp);
-  cursor: pointer;
 }
 
 .search-row button:disabled {
@@ -131,42 +177,117 @@ h1 {
   cursor: default;
 }
 
-/* Results */
-
 .message {
-  margin: 28px var(--side) 0;
+  margin: 24px var(--side) 0;
   max-width: 52ch;
 }
 
-.summary {
-  margin: 28px var(--side) 0;
+/* Suggestions while typing a name */
+
+.suggestions {
+  max-width: 480px;
+  margin: 8px var(--side) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestions button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 0;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.suggestions li + li {
+  border-top: 1px solid var(--line);
+}
+
+.suggestions button > :first-child {
+  flex: none;
+  width: 36px;
+  height: 52px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--night-raised);
+}
+
+.suggestions small {
+  display: block;
+  font-size: 0.875rem;
   color: var(--mist);
 }
 
-.summary strong {
+/* Results */
+
+.user-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px var(--side) 0;
+}
+
+.user-bar h1 {
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text-button {
+  flex: none;
+  min-height: 44px;
+  color: var(--mist);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tabs {
+  display: flex;
+  gap: 18px;
+  padding: 0 var(--side);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  scrollbar-width: none;
+}
+
+.tabs button {
+  flex: none;
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  color: var(--mist);
+}
+
+.tabs button[aria-pressed='true'] {
+  border-color: var(--lamp);
+  font-weight: 700;
   color: var(--paper);
 }
 
-.section {
-  margin-top: 36px;
+.tabs button:focus-visible {
+  outline-offset: -3px;
 }
 
-h2 {
-  padding: 0 var(--side);
-  font-size: 1.375rem;
+main > h2 {
+  padding: 24px var(--side) 0;
+  font-size: 1.25rem;
   font-weight: 900;
   line-height: 1.2;
 }
 
 .subtitle {
-  padding: 2px var(--side) 0;
+  padding: 10px var(--side) 0;
   color: var(--mist);
 }
 
 .rail {
   display: flex;
   gap: 14px;
-  padding: 14px var(--side) 8px;
+  padding: 12px var(--side) 8px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scroll-padding: 0 var(--side);
@@ -181,13 +302,14 @@ h2 {
 
 /* Card */
 
-.card a {
+.card-button {
   display: block;
-  color: inherit;
-  text-decoration: none;
+  width: 100%;
+  text-align: left;
 }
 
 .poster {
+  display: block;
   position: relative;
   aspect-ratio: 2 / 3;
   overflow: hidden;
@@ -214,11 +336,10 @@ h2 {
   background: var(--lamp);
 }
 
-h3 {
+.card-name {
   display: -webkit-box;
   margin-top: 8px;
   overflow: hidden;
-  font-size: 1rem;
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
@@ -244,7 +365,7 @@ h3 {
   color: var(--paper);
 }
 
-.reason p {
+.card .reason p {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -266,18 +387,117 @@ h3 {
   background: var(--night-raised);
 }
 
+/* Details: a sheet from the bottom on a phone, a window on a computer */
+
+.details {
+  width: 100%;
+  max-width: 100%;
+  max-height: 88dvh;
+  margin: auto 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  color: inherit;
+  background: var(--night-raised);
+  overscroll-behavior: contain;
+}
+
+.details::backdrop {
+  background: rgb(8 14 18 / 0.7);
+}
+
+.details-content {
+  display: grid;
+  gap: 14px;
+  padding: 20px var(--side) 0;
+}
+
+.details-top {
+  display: flex;
+  gap: 16px;
+}
+
+.details-top > :first-child {
+  flex: none;
+  width: 112px;
+  height: 168px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--line);
+}
+
+.details h2 {
+  font-size: 1.375rem;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.details h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.details .reason {
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.facts {
+  margin-top: 6px;
+  color: var(--mist);
+}
+
+.score {
+  margin-top: 6px;
+  color: var(--mist);
+}
+
+.score strong {
+  font-size: 1.25rem;
+  color: var(--paper);
+}
+
+.synopsis {
+  max-width: 65ch;
+  margin-top: -8px;
+  white-space: pre-line;
+}
+
+/* Always at hand, even with a long synopsis */
+.details-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0 max(16px, env(safe-area-inset-bottom));
+  background: var(--night-raised);
+}
+
+.details-actions a {
+  display: grid;
+  align-items: center;
+  text-align: center;
+  text-decoration: none;
+  line-height: 1.2;
+}
+
+.details-actions button {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Loading */
 
 .skeleton {
   background: var(--night-raised);
   animation: breathe 1.4s ease-in-out infinite alternate;
-}
-
-.skeleton-title {
-  width: 180px;
-  height: 26px;
-  margin: 0 var(--side);
-  border-radius: 6px;
 }
 
 @keyframes breathe {
@@ -293,8 +513,8 @@ h3 {
 }
 
 .footer {
-  margin-top: 48px;
-  padding: 0 var(--side) 32px;
+  margin-top: 28px;
+  padding: 0 var(--side) 24px;
   font-size: 0.875rem;
   color: var(--mist);
 }
@@ -302,10 +522,6 @@ h3 {
 /* Computer: there is room, so the cards go in a grid instead of sliding */
 
 @media (min-width: 900px) {
-  .header {
-    padding-top: 56px;
-  }
-
   .rail {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -313,8 +529,14 @@ h3 {
     overflow: visible;
   }
 
-  .card a:hover h3 {
+  .card-button:hover .card-name {
     text-decoration: underline;
     text-decoration-color: var(--lamp);
+  }
+
+  .details {
+    width: 640px;
+    margin: auto;
+    border-radius: 18px;
   }
 }

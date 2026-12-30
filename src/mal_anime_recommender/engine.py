@@ -16,6 +16,7 @@ from mal_anime_recommender.new_anime import (
     last_seasons, rank_by_votes, rank_new_anime, rank_similar_anime, user_recommendations)
 from mal_anime_recommender.pending import new_sagas, rank_pending
 from mal_anime_recommender.reasons import reasons_by_audience, reasons_by_votes
+from mal_anime_recommender.search import AnimeSearch
 
 ALPHA_USUARIO = 0.15  # tuned in notebook 13
 PESO_POPULARIDAD_TITULO = 0.25  # judged by eye: with 1, popular anime beat similar ones
@@ -57,6 +58,11 @@ class AnimeEngine:
 
         imagenes = pd.read_parquet(artifacts/'pictures.parquet')
         self.imagenes = dict(zip(imagenes['anime_id'], imagenes['picture']))
+
+        # Titles we have recommendations for
+        titulos = pd.read_parquet(artifacts/'search_names.parquet')
+        elegibles = set(self.modelo.item_ids) | set(self.nuevos['anime_id'])
+        self.buscador = AnimeSearch(titulos[titulos['anime_id'].isin(elegibles)])
 
         relaciones = pd.read_parquet(artifacts/'relations.parquet')
         self.versiones = _related(relaciones, 'version')
