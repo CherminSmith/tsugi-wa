@@ -45,8 +45,9 @@ class ItemItemRecommender:
         """Return the score of every anime (index = anime_id) for what the user liked."""
         idx = self.item_pos.get_indexer(list(liked))
         idx = idx[idx >= 0]  # ignore anime the model doesn't know (-1)
+        # Add in float32: the server keeps S in float16 to save memory, too coarse for sums
         # Divide by popularity^alpha so very popular anime lose weight (alpha=0: no change)
-        return pd.Series(self.S[idx].sum(axis=0) / self.popularity ** alpha, index=self.item_ids)
+        return pd.Series(self.S[idx].sum(axis=0, dtype=np.float32) / self.popularity ** alpha, index=self.item_ids)
 
     def recommend(self, vistos_usuario: set, k: int = 10, alpha: float | None = None) -> list:
         """Return the k anime_ids most similar to the ones the user liked.
@@ -58,8 +59,9 @@ class ItemItemRecommender:
         idx = self.item_pos.get_indexer(list(vistos_usuario))
         idx = idx[idx >= 0]  # ignore anime the model doesn't know (-1)
 
+        # Add in float32: the server keeps S in float16 to save memory, too coarse for sums
         # Divide by popularity^alpha so very popular anime lose weight (alpha=0: no change)
-        scores = self.S[idx].sum(axis=0) / self.popularity ** alpha
+        scores = self.S[idx].sum(axis=0, dtype=np.float32) / self.popularity ** alpha
         scores[idx] = -np.inf
         top = np.argsort(scores)[::-1][:k]
         return self.item_ids[top].tolist()

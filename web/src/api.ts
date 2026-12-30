@@ -42,6 +42,7 @@ export type Details = {
 }
 
 export const PLATFORM_NAMES: Record<Platform, string> = { mal: 'MyAnimeList', anilist: 'AniList' }
+const TOO_MANY = 'Too many requests at once. Wait a minute and try again.'
 const OUR_FAULT = 'Something went wrong on our side. Try again in a while.'
 
 /** Ask our API. messages: what to say for each error code. */
@@ -56,8 +57,14 @@ async function get<T>(
   } catch {
     throw new Error('No connection. Check your internet and try again.')
   }
+  if (response.status === 429) throw new Error(TOO_MANY)
   if (!response.ok) throw new Error(messages[response.status] ?? OUR_FAULT)
   return response.json()
+}
+
+/** Answers when the server is awake: it sleeps when nobody visits it. */
+export function waitForServer(signal: AbortSignal) {
+  return get<{ ready: boolean }>('/ready', {}, signal)
 }
 
 /** Every section of a user. */

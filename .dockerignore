@@ -1,0 +1,17 @@
+# Nothing goes in except this list, so secrets and data can never slip into the image
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!api.py
+!src
+!scripts/shrink_models.py
+!artifacts
+!web
+
+artifacts/item_item
+artifacts/previous
+web/node_modules
+web/dist
+**/__pycache__
+**/.env*

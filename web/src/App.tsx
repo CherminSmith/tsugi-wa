@@ -4,6 +4,7 @@ import type { Opened } from './components/AnimeDetails'
 import Tabs from './components/Tabs'
 import TitleMode from './components/TitleMode'
 import UserMode from './components/UserMode'
+import WakeUpNotice from './components/WakeUpNotice'
 
 type Mode = 'user' | 'title'
 
@@ -37,6 +38,8 @@ export default function App() {
       <footer className="footer">
         Data from MyAnimeList and AniList. We are not part of either of them.
       </footer>
+
+      <WakeUpNotice />
 
       {opened && (
         <AnimeDetails key={opened.anime.id} opened={opened} onClose={() => setOpened(null)} />

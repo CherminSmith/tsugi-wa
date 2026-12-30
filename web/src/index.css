@@ -519,6 +519,20 @@ main > h2 {
   color: var(--mist);
 }
 
+/* Floats at the bottom: showing it doesn't move the page */
+
+.notice {
+  position: fixed;
+  inset: auto 0 16px;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--side));
+  margin: 0 auto;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--night);
+}
+
 /* Computer: there is room, so the cards go in a grid instead of sliding */
 
 @media (min-width: 900px) {
