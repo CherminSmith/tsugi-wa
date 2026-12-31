@@ -1,7 +1,7 @@
 [project]
 name = "mal-anime-recommender"
 version = "0.1.0"
-description = "Add your description here"
+description = "Anime recommendations from your MyAnimeList or AniList, and the reason for each one"
 readme = "README.md"
 authors = [
     { name = "Jose Maria Larrosa", email = "320681483+CherminSmith@users.noreply.github.com" }
