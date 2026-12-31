@@ -15,6 +15,10 @@ export default function App() {
   return (
     <>
       <header>
+        <p className="brand">
+          <img src="/logo.svg" alt="" width="63" height="22" />
+          Tsugi wa?
+        </p>
         <Tabs<Mode>
           className="modes"
           label="How do you want to search"

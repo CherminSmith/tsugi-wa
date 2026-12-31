@@ -22,7 +22,7 @@ def fetch_animelist(plataforma: str, username: str) -> list[dict]:
 
 motor = load_engine()
 
-st.title('Anime Recommender')
+st.title('Tsugi wa?')
 
 tab_titulo, tab_usuario = st.tabs(['Por título', 'Por usuario'])
 

@@ -78,7 +78,7 @@ def limite_listas(quien: Annotated[str, Depends(visitante)]) -> None:
     comprobar(LISTAS_POR_VISITANTE, quien)
 
 
-app = FastAPI(title='Anime Recommender')
+app = FastAPI(title='Tsugi wa?')
 router = APIRouter(prefix='/api', dependencies=[Depends(limite_general)])
 
 

@@ -57,6 +57,16 @@ button {
   white-space: nowrap;
 }
 
+/* Name of the app */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px var(--side) 0;
+  font-weight: 700;
+}
+
 /* With your list / with an anime */
 
 .modes {

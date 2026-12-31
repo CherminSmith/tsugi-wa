@@ -1,9 +1,13 @@
-# Anime Recommender
+<img src="web/public/logo.svg" height="64" alt="次は？">
+
+# Tsugi wa?
+
+*次は？ (tsugi wa?) is Japanese for "what's next?"*
 
 **What anime should I watch next?** Type your MyAnimeList or AniList username and get
 recommendations from your own list, each one with the reason behind it.
 
-### [▶ Try it live](https://anime-recommender-276096096992.europe-west1.run.app)
+### [▶ Try it live](https://tsugi-wa-276096096992.europe-west1.run.app)
 
 *No account needed, your list only has to be public. The server sleeps when nobody visits it, so
 the first search can take about 15 seconds. No list at hand? Choose "From one anime".*
@@ -126,7 +130,7 @@ Then open http://localhost:8000. To add the anime of a new season:
 ## Privacy and credits
 
 Lists are read when you ask and never stored
-([privacy](https://anime-recommender-276096096992.europe-west1.run.app/privacy.html)).
+([privacy](https://tsugi-wa-276096096992.europe-west1.run.app/privacy.html)).
 
 This is a personal, non-commercial project. Covers, synopses and scores come from the official
 [MyAnimeList](https://myanimelist.net) and [AniList](https://anilist.co) APIs and belong to their

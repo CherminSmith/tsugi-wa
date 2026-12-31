@@ -9,7 +9,7 @@ REGION=europe-west1
 # max 1: a single copy, so the bill has a ceiling and the limits in limits.py work
 # min 0 + cpu-throttling: it sleeps when nobody visits it and we only pay while it answers
 # 2 GB: with 1 it ran out and restarted (Google also counts the files it reads)
-gcloud run deploy anime-recommender \
+gcloud run deploy tsugi-wa \
   --project="$PROJECT" --region="$REGION" \
   --image="$REGION-docker.pkg.dev/$PROJECT/app/web:$1" \
   --service-account="web-app@$PROJECT.iam.gserviceaccount.com" \
