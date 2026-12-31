@@ -45,15 +45,23 @@ export const PLATFORM_NAMES: Record<Platform, string> = { mal: 'MyAnimeList', an
 const TOO_MANY = 'Too many requests at once. Wait a minute and try again.'
 const OUR_FAULT = 'Something went wrong on our side. Try again in a while.'
 
-/** Ask our API. messages: what to say for each error code. */
-async function get<T>(
+/** Ask our API. messages: what to say for each error code. body: data to send with a POST. */
+async function ask<T>(
   path: string,
   messages: Record<number, string>,
   signal?: AbortSignal,
+  body?: object,
 ): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`/api${path}`, { signal })
+    response = await fetch(`/api${path}`, {
+      signal,
+      ...(body && {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    })
   } catch {
     throw new Error('No connection. Check your internet and try again.')
   }
@@ -64,28 +72,30 @@ async function get<T>(
 
 /** Answers when the server is awake: it sleeps when nobody visits it. */
 export function waitForServer(signal: AbortSignal) {
-  return get<{ ready: boolean }>('/ready', {}, signal)
+  return ask<{ ready: boolean }>('/ready', {}, signal)
 }
 
 /** Every section of a user. */
 export function fetchRecommendations(platform: Platform, username: string) {
   const site = PLATFORM_NAMES[platform]
-  return get<UserResponse>(`/users/${platform}/${encodeURIComponent(username)}`, {
+  const messages = {
     403: `The list of “${username}” is private. Make it public on ${site} and try again.`,
     404: `We can’t find “${username}” on ${site}. Check the name, and that the profile is public.`,
     422: 'A username can only have letters, numbers, hyphens and underscores.',
     502: `We couldn’t read the list on ${site}. Try again in a while.`,
-  })
+  }
+  // In the body, not in the address: servers write the addresses in their logs
+  return ask<UserResponse>('/recommendations', messages, undefined, { platform, username })
 }
 
 /** Anime whose name looks like the text. */
 export function searchAnime(text: string, signal: AbortSignal) {
-  return get<Anime[]>(`/search?q=${encodeURIComponent(text)}`, {}, signal)
+  return ask<Anime[]>(`/search?q=${encodeURIComponent(text)}`, {}, signal)
 }
 
 /** Anime similar to one title. */
 export function fetchSimilar(id: number) {
-  return get<Anime[]>(`/titles/${id}`, {})
+  return ask<Anime[]>(`/titles/${id}`, {})
 }
 
 /** What an anime is about, from the site that the user uses. */
@@ -99,7 +109,7 @@ export async function fetchDetails(
     if (details) return details
     // AniList doesn't have a few anime that MyAnimeList has: show that one instead
   }
-  const details = await get<Omit<Details, 'source' | 'url'>>(
+  const details = await ask<Omit<Details, 'source' | 'url'>>(
     `/anime/${anime.id}`,
     { 502: 'MyAnimeList isn’t answering right now. Try again in a while.' },
     signal,

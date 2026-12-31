@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#16232b" />
+    <title>Privacy · Anime Recommender</title>
+    <style>
+      /* Same colors as src/index.css: this page works on its own, without the app */
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+        line-height: 1.55;
+        color: #f3efe6;
+        background: #16232b;
+      }
+      body {
+        max-width: 62ch;
+        margin: 0 auto;
+        padding: 24px 20px 48px;
+      }
+      h1 {
+        line-height: 1.2;
+      }
+      h2 {
+        margin: 32px 0 8px;
+        font-size: 1.15rem;
+      }
+      a {
+        color: #ffc93c;
+      }
+      li {
+        margin-bottom: 8px;
+      }
+      .date {
+        color: #a9bac3;
+      }
+    </style>
+  </head>
+  <body>
+    <p><a href="/">← Back to the recommender</a></p>
+    <h1>Privacy</h1>
+    <p>
+      This is a personal, non-commercial project by
+      <a href="https://github.com/CherminSmith">CherminSmith</a>. There are no accounts, no ads, no
+      cookies and no analytics.
+    </p>
+
+    <h2>What happens with your username</h2>
+    <p>
+      When you ask for recommendations, our server uses your username to read your public list from
+      MyAnimeList or AniList. It works out the recommendations, sends them to you and forgets both.
+      We don’t save your username or your list.
+    </p>
+    <p>
+      Your browser remembers the last username you typed, so you don’t have to type it again. It
+      stays on your device: clear this site’s data in your browser to remove it.
+    </p>
+
+    <h2>What else is processed</h2>
+    <ul>
+      <li>
+        <strong>Your IP address.</strong> We count requests per address, only in memory and for
+        about a minute, so nobody can overload the service.
+      </li>
+      <li>
+        <strong>Technical logs.</strong> The site is hosted on Google Cloud, which keeps a record of
+        each visit (IP address, time, browser and page requested) for security and to find errors.
+        It is deleted after 30 days. Your username is not in it.
+      </li>
+      <li>
+        <strong>Covers and details.</strong> Your browser loads the covers directly from
+        MyAnimeList, and the anime details from AniList when you use it. Those sites see your IP
+        address, as when you visit them.
+      </li>
+    </ul>
+    <p>
+      We process this only to give you the recommendations you ask for and to keep the service
+      safe. We don’t sell it or share it with anyone else.
+    </p>
+
+    <h2>Your rights and contact</h2>
+    <p>
+      You can ask us what data we have about you, or to delete it. You can also complain to your
+      data protection authority. To contact us, or to ask us to remove any content,
+      <a href="https://github.com/CherminSmith/mal-anime-recommender/issues">open an issue on GitHub</a>.
+      Issues are public, so please don’t include personal information.
+    </p>
+
+    <h2>Where the content comes from</h2>
+    <p>
+      Covers, synopses and scores come from the official MyAnimeList and AniList services and belong
+      to their owners. This project is not affiliated with or endorsed by either of them.
+    </p>
+
+    <p class="date">Last updated: 31 December 2026</p>
+  </body>
+</html>

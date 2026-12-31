@@ -36,7 +36,8 @@ export default function App() {
       </main>
 
       <footer className="footer">
-        Data from MyAnimeList and AniList. We are not part of either of them.
+        Data from MyAnimeList and AniList. We are not part of either of them.{' '}
+        <a href="/privacy.html">Privacy</a>
       </footer>
 
       <WakeUpNotice />

@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 import requests
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
-from fastapi import Path as PathParam
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from mal_anime_recommender.anilist_api import get_anilist_animelist
 from mal_anime_recommender.limits import RateLimit
@@ -25,7 +25,15 @@ if TYPE_CHECKING:
 
 Platform = Literal['mal', 'anilist']
 # The name goes inside a MAL address: only letters, numbers, _ and -
-Username = Annotated[str, PathParam(pattern=r'^[A-Za-z0-9_-]{2,30}$')]
+Username = Annotated[str, Field(pattern=r'^[A-Za-z0-9_-]{2,30}$')]
+
+
+class Usuario(BaseModel):
+    """Whose list to read. It goes in the body (POST): servers write addresses in their logs."""
+
+    platform: Platform
+    username: Username
+
 
 WEB = Path('web')/'dist'
 
@@ -160,10 +168,10 @@ def detalles(anime_id: int) -> dict:
     }
 
 
-@router.get('/users/{platform}/{username}', dependencies=[Depends(limite_listas)])
-def por_usuario(platform: Platform, username: Username) -> dict:
+@router.post('/recommendations', dependencies=[Depends(limite_listas)])
+def por_usuario(usuario: Usuario) -> dict:
     """Every section for a user. A section without anime comes as an empty list."""
-    entries = leer_lista(platform, username)
+    entries = leer_lista(usuario.platform, usuario.username)
     liked, en_lista = split_animelist(entries)
     respuesta = {'total': len(en_lista), 'liked': len(liked), 'sections': {}}
     if not liked & set(motor().modelo_contenido.item_ids):

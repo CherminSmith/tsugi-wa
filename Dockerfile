@@ -35,5 +35,5 @@ COPY --from=web /web/dist ./web/dist
 COPY api.py ./
 USER app
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
-# Cloud Run chooses the port. No access log: the addresses have usernames
+# Cloud Run chooses the port. No access log: Google already keeps its own
 CMD ["sh", "-c", "exec uvicorn api:app --host 0.0.0.0 --port ${PORT:-8080} --no-access-log"]

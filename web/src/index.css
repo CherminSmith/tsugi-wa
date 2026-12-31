@@ -519,6 +519,10 @@ main > h2 {
   color: var(--mist);
 }
 
+.footer a {
+  color: inherit;
+}
+
 /* Floats at the bottom: showing it doesn't move the page */
 
 .notice {
