@@ -76,7 +76,7 @@ flowchart LR
 - **Rules about sagas.** A good model still says silly things, like recommending season 3 of
   something you haven't started. A graph of prequels and sequels makes sure that you start at the
   beginning, get one entry per saga and never go backwards.
-- **Reasons.** Each card says which anime you liked lead to it. If there is no solid reason, it
+- **Reasons.** Each card says which anime from your list led to it. If there is no solid reason, it
   doesn't make one up.
 
 ## What I learned
